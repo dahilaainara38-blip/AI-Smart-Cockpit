@@ -1,0 +1,74 @@
+:root {
+  --bg: #061417;
+  --panel: rgb(10 34 38 / 82%);
+  --text-primary: #edf4ef;
+  --text-secondary: #a7bfbb;
+  --text-muted: #64817e;
+  --ice: #83c7c1;
+  --mint: #a7d8b8;
+  --copper: #dc955d;
+  --line: rgb(179 223 217 / 11%);
+  --line-bright: rgb(179 223 217 / 24%);
+  --font-display: "DIN Alternate", "Avenir Next Condensed", "PingFang SC", sans-serif;
+  --font-body: "Avenir Next", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --font-data: "SFMono-Regular", "Roboto Mono", "PingFang SC", monospace;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-synthesis: none;
+  text-rendering: geometricPrecision;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: var(--bg);
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(circle at 16% 14%, rgb(47 108 104 / 20%), transparent 30%),
+    radial-gradient(circle at 82% 76%, rgb(132 80 44 / 9%), transparent 34%),
+    linear-gradient(145deg, #081a1e, #041013 68%);
+}
+
+body::after {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.14;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.4'/%3E%3C/svg%3E");
+  pointer-events: none;
+  content: "";
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: 3px;
+}
+
+button {
+  font: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

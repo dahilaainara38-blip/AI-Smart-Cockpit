@@ -33,10 +33,11 @@ V1.0 要打通一条可复现的三端业务闭环：
 - `commandId`、指令状态、实际执行结果和幂等键持久化。
 - 温度参数校验、状态版本递增和统一异常响应。
 - 后端自动化测试，以及真实 MySQL 下的 `26°C → 24°C` 验收。
+- Vue 3 座舱基础界面、车辆状态展示和空调温度手动控制。
 
 尚未开始：
 
-- Vue 3 座舱端和手机端。
+- Vue 3 手机端。
 - Spring AI Agent 与自然语言工具调用。
 - WebSocket 多端实时同步。
 - ASR、TTS 语音闭环。
@@ -59,6 +60,7 @@ V1.0 要打通一条可复现的三端业务闭环：
 ```text
 AI-Smart-Cockpit/
 ├── docs/                 API 文档
+├── frontend/             Vue 3 + TypeScript 座舱与手机前端
 ├── src/main/java/        后端业务代码
 ├── src/main/resources/
 │   ├── db/migration/     Flyway 数据库迁移
@@ -103,6 +105,23 @@ docker compose ps
 ```bash
 ./mvnw spring-boot:run
 ```
+
+另开一个终端启动座舱前端：
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+浏览器访问：
+
+```text
+http://localhost:5173/cockpit
+```
+
+开发服务器会把 `/api` 请求代理到 `http://localhost:8080`。
+前端生产构建使用 `cd frontend && npm run build`。
 
 检查服务：
 
@@ -173,7 +192,7 @@ TTS_API_KEY
 6. ASR、TTS 完整语音闭环。
 7. 权限、异常、测试、部署和竞赛演示。
 
-当前只完成了第 1 至第 2 阶段。
+当前只完成了第 1 至第 3 阶段。
 
 ## 开发约束
 
