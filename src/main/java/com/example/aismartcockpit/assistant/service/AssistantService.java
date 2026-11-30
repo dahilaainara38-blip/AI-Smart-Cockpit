@@ -7,6 +7,7 @@ import com.example.aismartcockpit.assistant.model.AgentIntent;
 import com.example.aismartcockpit.assistant.model.AgentIntentType;
 import com.example.aismartcockpit.assistant.model.AssistantSessionResponse;
 import com.example.aismartcockpit.assistant.model.AssistantTurnResponse;
+import com.example.aismartcockpit.assistant.model.InterpretationResult;
 import com.example.aismartcockpit.assistant.repository.AssistantMessageRepository;
 import com.example.aismartcockpit.assistant.repository.AssistantSessionRepository;
 import com.example.aismartcockpit.command.model.CommandExecutionResult;
@@ -78,7 +79,8 @@ public class AssistantService {
 				null
 		));
 
-		AgentIntent intent = intentInterpreter.interpret(message);
+		InterpretationResult interpretation = intentInterpreter.interpret(message);
+		AgentIntent intent = interpretation.intent();
 		String reply;
 		String toolName = null;
 		CommandExecutionResult command = null;
@@ -120,7 +122,7 @@ public class AssistantService {
 		return new AssistantTurnResponse(
 				session.getId(),
 				reply,
-				intentInterpreter.sourceName(),
+				interpretation.source(),
 				intent,
 				toolName,
 				command

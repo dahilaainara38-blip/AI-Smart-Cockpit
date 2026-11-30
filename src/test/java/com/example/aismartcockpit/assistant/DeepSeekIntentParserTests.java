@@ -1,0 +1,50 @@
+package com.example.aismartcockpit.assistant;
+
+import com.example.aismartcockpit.assistant.interpreter.DeepSeekIntentParser;
+import com.example.aismartcockpit.assistant.model.AgentIntent;
+import com.example.aismartcockpit.assistant.model.AgentIntentType;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class DeepSeekIntentParserTests {
+
+	private final DeepSeekIntentParser parser =
+			new DeepSeekIntentParser(new ObjectMapper());
+
+	@Test
+	void parsesAbsoluteTemperatureFromMarkdownWrappedResponse() {
+		AgentIntent intent = parser.parse(
+				"```json\n"
+						+ "{\"action\":\"SET_CLIMATE_TEMPERATURE\","
+						+ "\"temperature\":24,\"delta\":null}\n"
+						+ "```"
+		);
+
+		assertThat(intent.type()).isEqualTo(
+				AgentIntentType.SET_CLIMATE_TEMPERATURE
+		);
+		assertThat(intent.targetTemperature()).isEqualTo(24);
+	}
+
+	@Test
+	void parsesRelativeTemperature() {
+		AgentIntent intent = parser.parse(
+				"{\"action\":\"SET_CLIMATE_TEMPERATURE\","
+						+ "\"temperature\":null,\"delta\":-1}"
+		);
+
+		assertThat(intent.relativeDelta()).isEqualTo(-1);
+	}
+
+	@Test
+	void mapsUnknownActionToUnsupported() {
+		AgentIntent intent = parser.parse(
+				"{\"action\":\"OPEN_ALL_DOORS\","
+						+ "\"temperature\":null,\"delta\":null}"
+		);
+
+		assertThat(intent.type()).isEqualTo(AgentIntentType.UNSUPPORTED);
+	}
+}

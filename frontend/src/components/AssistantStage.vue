@@ -6,7 +6,7 @@ import { useVehicleStore } from "../stores/vehicle";
 
 const assistantStore = useAssistantStore();
 const vehicleStore = useVehicleStore();
-const { messages, pending } = storeToRefs(assistantStore);
+const { messages, pending, interpreter } = storeToRefs(assistantStore);
 
 const now = ref(new Date());
 const input = ref("");
@@ -76,7 +76,7 @@ async function submitMessage() {
         </span>
         <p>{{ message.text }}</p>
         <span v-if="message.toolName" class="tool-call">
-          TOOL / {{ message.toolName }}
+          {{ message.interpreter }} · TOOL / {{ message.toolName }}
         </span>
       </article>
       <div v-if="pending" class="thinking">
@@ -119,7 +119,9 @@ async function submitMessage() {
         </button>
       </div>
       <span class="interpreter-note">
-        当前为受控规则解释器；模型服务商接入后将替换同一接口
+        {{ interpreter === "DEEPSEEK"
+          ? "DEEPSEEK / 模型只负责意图解析，车辆权限与执行仍由后端校验"
+          : "RULE_BASED / 当前为受控规则解释器" }}
       </span>
     </form>
 

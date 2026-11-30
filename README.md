@@ -177,6 +177,22 @@ TTS_PROVIDER
 TTS_API_KEY
 ```
 
+DeepSeek 默认配置：
+
+```properties
+LLM_PROVIDER=deepseek
+LLM_BASE_URL=https://api.deepseek.com
+LLM_MODEL=deepseek-flash
+```
+
+启用真实模型时：
+
+1. 在本地 `.env` 填写 `LLM_API_KEY`。
+2. 把 `.env` 中的 `SPRING_AI_CHAT_MODEL=none` 改为 `deepseek`。
+3. 重启后端。
+
+未配置密钥时，`SPRING_AI_CHAT_MODEL` 必须保持 `none`，系统继续使用规则解释器。
+
 ## IDEA 注意事项
 
 项目 Maven Wrapper 使用 Maven 3.10.2。部分旧版 IntelliJ IDEA 在导入 Maven 3.10 时会报 `ArtifactHandlerManager` 的 Guice 错误。

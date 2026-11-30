@@ -7,6 +7,7 @@ export interface AssistantMessage {
   role: "user" | "assistant";
   text: string;
   toolName?: string;
+  interpreter?: "RULE_BASED" | "LLM" | "DEEPSEEK";
 }
 
 export const useAssistantStore = defineStore("assistant", () => {
@@ -14,6 +15,7 @@ export const useAssistantStore = defineStore("assistant", () => {
   const sessionId = ref<string>();
   const pending = ref(false);
   const error = ref("");
+  const interpreter = ref<"RULE_BASED" | "LLM" | "DEEPSEEK">("RULE_BASED");
 
   async function send(text: string) {
     const normalized = text.trim();
@@ -35,11 +37,13 @@ export const useAssistantStore = defineStore("assistant", () => {
         sessionId: sessionId.value,
       });
       sessionId.value = response.sessionId;
+      interpreter.value = response.interpreter;
       messages.value.push({
         id: crypto.randomUUID(),
         role: "assistant",
         text: response.reply,
         toolName: response.toolName ?? undefined,
+        interpreter: response.interpreter,
       });
       return response;
     } catch (requestError) {
@@ -60,6 +64,7 @@ export const useAssistantStore = defineStore("assistant", () => {
     sessionId,
     pending,
     error,
+    interpreter,
     send,
   };
 });

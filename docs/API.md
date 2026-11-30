@@ -117,3 +117,7 @@ The current interpreter supports absolute temperature such as
 “把空调调到24度” and relative changes such as “调低一点”. It calls the same
 `VehicleControlService` used by the manual control interface. Cloud-model
 integration will replace the interpreter behind the same interface.
+
+When DeepSeek is configured, `interpreter` is returned as `DEEPSEEK`.
+Model failures automatically fall back to the rule-based interpreter, in which
+case the response reports `RULE_BASED`.

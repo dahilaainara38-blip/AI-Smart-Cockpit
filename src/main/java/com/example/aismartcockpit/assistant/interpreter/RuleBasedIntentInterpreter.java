@@ -1,6 +1,7 @@
 package com.example.aismartcockpit.assistant.interpreter;
 
 import com.example.aismartcockpit.assistant.model.AgentIntent;
+import com.example.aismartcockpit.assistant.model.InterpretationResult;
 import org.springframework.stereotype.Component;
 
 import java.text.Normalizer;
@@ -15,27 +16,26 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 	);
 
 	@Override
-	public AgentIntent interpret(String message) {
+	public InterpretationResult interpret(String message) {
 		String normalized = Normalizer.normalize(message, Normalizer.Form.NFKC)
 				.replaceAll("\\s+", "");
 
 		Matcher matcher = ABSOLUTE_TEMPERATURE.matcher(normalized);
 		if (matcher.find()) {
-			return AgentIntent.absoluteTemperature(
-					Integer.parseInt(matcher.group(1))
+			return result(AgentIntent.absoluteTemperature(
+					Integer.parseInt(matcher.group(1)))
 			);
 		}
 		if (normalized.contains("调低") || normalized.contains("降低")) {
-			return AgentIntent.relativeTemperature(-1);
+			return result(AgentIntent.relativeTemperature(-1));
 		}
 		if (normalized.contains("调高") || normalized.contains("升高")) {
-			return AgentIntent.relativeTemperature(1);
+			return result(AgentIntent.relativeTemperature(1));
 		}
-		return AgentIntent.unsupported();
+		return result(AgentIntent.unsupported());
 	}
 
-	@Override
-	public String sourceName() {
-		return "RULE_BASED";
+	private InterpretationResult result(AgentIntent intent) {
+		return new InterpretationResult(intent, "RULE_BASED");
 	}
 }
