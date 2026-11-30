@@ -1,7 +1,16 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { storeToRefs } from "pinia";
+import { useAssistantStore } from "../stores/assistant";
+import { useVehicleStore } from "../stores/vehicle";
+
+const assistantStore = useAssistantStore();
+const vehicleStore = useVehicleStore();
+const { messages, pending } = storeToRefs(assistantStore);
 
 const now = ref(new Date());
+const input = ref("");
+const messagePanel = ref<HTMLElement>();
 let timer: number | undefined;
 
 const time = computed(() =>
@@ -23,20 +32,60 @@ onBeforeUnmount(() => {
     window.clearInterval(timer);
   }
 });
+
+async function submitMessage() {
+  const text = input.value;
+  input.value = "";
+  const response = await assistantStore.send(text);
+  if (response?.command?.status === "SUCCEEDED") {
+    vehicleStore.acceptCommand(response.command);
+  }
+  await nextTick();
+  messagePanel.value?.scrollTo({
+    top: messagePanel.value.scrollHeight,
+    behavior: "smooth",
+  });
+}
 </script>
 
 <template>
   <section class="assistant-stage" aria-label="AI 助手区域">
     <div class="stage-grid" aria-hidden="true"></div>
-    <div class="stage-copy">
+    <div class="stage-copy" :class="{ compact: messages.length > 0 }">
       <p class="stage-kicker">CABIN INTELLIGENCE / PHASE 01</p>
-      <h2>座舱已就绪</h2>
-      <p class="stage-description">
-        车辆数据与空调控制已连接。下一阶段接入自然语言与语音交互。
+      <h2>{{ messages.length > 0 ? "文字助手" : "座舱已就绪" }}</h2>
+      <p v-if="messages.length === 0" class="stage-description">
+        车辆数据与空调控制已连接。可直接输入文字指令，模型服务接入后可扩展更复杂表达。
       </p>
     </div>
 
-    <div class="assistant-presence" aria-hidden="true">
+    <div
+      v-if="messages.length > 0"
+      ref="messagePanel"
+      class="conversation"
+      aria-live="polite"
+    >
+      <article
+        v-for="message in messages.slice(-6)"
+        :key="message.id"
+        class="message"
+        :class="message.role"
+      >
+        <span class="message-role">
+          {{ message.role === "user" ? "YOU" : "ASSISTANT" }}
+        </span>
+        <p>{{ message.text }}</p>
+        <span v-if="message.toolName" class="tool-call">
+          TOOL / {{ message.toolName }}
+        </span>
+      </article>
+      <div v-if="pending" class="thinking">
+        <i></i><i></i><i></i>
+        <span>正在理解并执行</span>
+      </div>
+    </div>
+
+    <div v-else class="assistant-presence" aria-hidden="true">
       <div class="presence-ring ring-one"></div>
       <div class="presence-ring ring-two"></div>
       <div class="presence-core">
@@ -54,8 +103,28 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
+    <form class="assistant-input" @submit.prevent="submitMessage">
+      <label for="assistant-message">告诉座舱你要做什么</label>
+      <div class="input-line">
+        <input
+          id="assistant-message"
+          v-model="input"
+          :disabled="pending"
+          maxlength="500"
+          autocomplete="off"
+          placeholder="例如：把空调调到24度"
+        />
+        <button type="submit" :disabled="pending || !input.trim()">
+          {{ pending ? "执行中" : "发送" }}
+        </button>
+      </div>
+      <span class="interpreter-note">
+        当前为受控规则解释器；模型服务商接入后将替换同一接口
+      </span>
+    </form>
+
     <div class="stage-footer">
-      <span>ASSISTANT CHANNEL / STANDBY</span>
+      <span>ASSISTANT CHANNEL / {{ pending ? "WORKING" : "READY" }}</span>
       <span class="clock">{{ time }}</span>
     </div>
   </section>
@@ -90,7 +159,9 @@ onBeforeUnmount(() => {
 
 .stage-copy,
 .stage-footer,
-.assistant-presence {
+.assistant-presence,
+.conversation,
+.assistant-input {
   position: relative;
   z-index: 1;
 }
@@ -122,6 +193,10 @@ h2 {
   color: var(--text-secondary);
   font-size: clamp(0.77rem, 1vw, 0.95rem);
   line-height: 1.8;
+}
+
+.stage-copy.compact h2 {
+  font-size: clamp(2rem, 3.2vw, 3.6rem);
 }
 
 .assistant-presence {
@@ -190,6 +265,143 @@ h2 {
   justify-content: space-between;
 }
 
+.conversation {
+  min-height: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  margin: 16px 0;
+  padding-right: 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-bright) transparent;
+}
+
+.message {
+  max-width: 82%;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 4px 16px 16px;
+  background: rgb(5 20 23 / 68%);
+}
+
+.message.user {
+  align-self: flex-end;
+  border-color: rgb(222 149 93 / 24%);
+  border-radius: 16px 4px 16px 16px;
+  background: rgb(97 59 36 / 24%);
+}
+
+.message-role,
+.tool-call,
+.interpreter-note {
+  color: var(--text-muted);
+  font-family: var(--font-data);
+  font-size: 0.58rem;
+  letter-spacing: 0.1em;
+}
+
+.message p {
+  margin: 7px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  line-height: 1.65;
+}
+
+.tool-call {
+  display: inline-block;
+  margin-top: 9px;
+  color: var(--ice);
+}
+
+.thinking {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  font-family: var(--font-data);
+  font-size: 0.61rem;
+  letter-spacing: 0.08em;
+}
+
+.thinking i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ice);
+  animation: blink 1.1s ease-in-out infinite;
+}
+
+.thinking i:nth-child(2) {
+  animation-delay: 0.14s;
+}
+
+.thinking i:nth-child(3) {
+  animation-delay: 0.28s;
+}
+
+.thinking span {
+  margin-left: 6px;
+}
+
+.assistant-input {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.assistant-input label {
+  display: block;
+  margin-bottom: 9px;
+  color: var(--text-muted);
+  font-family: var(--font-data);
+  font-size: 0.6rem;
+  letter-spacing: 0.09em;
+}
+
+.input-line {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  border-bottom: 1px solid var(--line-bright);
+}
+
+.input-line input {
+  min-width: 0;
+  padding: 11px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.input-line input::placeholder {
+  color: #58716e;
+}
+
+.input-line button {
+  align-self: center;
+  padding: 8px 15px;
+  border: 1px solid var(--copper);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--copper);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.input-line button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.interpreter-note {
+  display: block;
+  margin-top: 8px;
+  font-size: 0.54rem;
+}
+
 .clock {
   color: var(--text-primary);
   font-size: 0.76rem;
@@ -201,15 +413,27 @@ h2 {
   }
 }
 
+@keyframes blink {
+  50% {
+    opacity: 0.2;
+    transform: translateY(-2px);
+  }
+}
+
 @media (max-width: 900px) {
   .assistant-stage {
-    min-height: 410px;
+    min-height: 540px;
     padding: 28px 24px;
+  }
+
+  .message {
+    max-width: 92%;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .presence-ring {
+  .presence-ring,
+  .thinking i {
     animation: none;
   }
 }

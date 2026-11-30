@@ -51,6 +51,16 @@ export const useVehicleStore = defineStore("vehicle", () => {
     }
   }
 
+  function acceptCommand(command: CommandExecutionResult) {
+    lastCommand.value = command;
+    if (command.status === "SUCCEEDED" && command.state) {
+      status.value = {
+        state: command.state,
+        stateVersion: command.stateVersion,
+      };
+    }
+  }
+
   return {
     status,
     state,
@@ -61,6 +71,7 @@ export const useVehicleStore = defineStore("vehicle", () => {
     error,
     refresh,
     applyTemperature,
+    acceptCommand,
   };
 });
 

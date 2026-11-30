@@ -72,3 +72,48 @@ The returned state comes from the simulated device after execution.
 `GET /api/v1/commands/{commandId}`
 
 Returns the stored command status and the actual device result.
+
+## Assistant session
+
+`POST /api/v1/assistant/sessions`
+
+Creates an assistant session for `CAR-001`.
+
+## Assistant turn
+
+`POST /api/v1/assistant/turns`
+
+The optional `Idempotency-Key` header is supported.
+
+Request:
+
+```json
+{
+  "message": "把空调调到24度",
+  "sessionId": "SES-..."
+}
+```
+
+Omit `sessionId` on the first turn to let the backend create a session.
+
+Response data:
+
+```json
+{
+  "sessionId": "SES-...",
+  "reply": "空调已设置为24摄氏度。",
+  "interpreter": "RULE_BASED",
+  "intent": {
+    "type": "SET_CLIMATE_TEMPERATURE",
+    "targetTemperature": 24,
+    "relativeDelta": null
+  },
+  "toolName": "set_climate_temperature",
+  "command": {}
+}
+```
+
+The current interpreter supports absolute temperature such as
+“把空调调到24度” and relative changes such as “调低一点”. It calls the same
+`VehicleControlService` used by the manual control interface. Cloud-model
+integration will replace the interpreter behind the same interface.

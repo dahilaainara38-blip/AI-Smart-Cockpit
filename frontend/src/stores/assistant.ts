@@ -1,0 +1,81 @@
+import { ref } from "vue";
+import { defineStore } from "pinia";
+import { sendAssistantTurn } from "../api/assistant";
+
+export interface AssistantMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  toolName?: string;
+}
+
+export const useAssistantStore = defineStore("assistant", () => {
+  const messages = ref<AssistantMessage[]>([]);
+  const sessionId = ref<string>();
+  const pending = ref(false);
+  const error = ref("");
+
+  async function send(text: string) {
+    const normalized = text.trim();
+    if (!normalized || pending.value) {
+      return null;
+    }
+
+    messages.value.push({
+      id: crypto.randomUUID(),
+      role: "user",
+      text: normalized,
+    });
+    pending.value = true;
+    error.value = "";
+
+    try {
+      const response = await sendAssistantTurn({
+        message: normalized,
+        sessionId: sessionId.value,
+      });
+      sessionId.value = response.sessionId;
+      messages.value.push({
+        id: crypto.randomUUID(),
+        role: "assistant",
+        text: response.reply,
+        toolName: response.toolName ?? undefined,
+      });
+      return response;
+    } catch (requestError) {
+      error.value = readError(requestError);
+      messages.value.push({
+        id: crypto.randomUUID(),
+        role: "assistant",
+        text: error.value,
+      });
+      return null;
+    } finally {
+      pending.value = false;
+    }
+  }
+
+  return {
+    messages,
+    sessionId,
+    pending,
+    error,
+    send,
+  };
+});
+
+function readError(error: unknown): string {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "response" in error
+  ) {
+    const response = (error as {
+      response?: { data?: { message?: string } };
+    }).response;
+    if (response?.data?.message) {
+      return response.data.message;
+    }
+  }
+  return "助手服务暂时不可用，请确认后端已经启动";
+}

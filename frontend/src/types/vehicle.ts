@@ -61,3 +61,18 @@ export interface CommandExecutionResult {
   createdAt: string;
   completedAt: string | null;
 }
+
+export interface AgentIntent {
+  type: "SET_CLIMATE_TEMPERATURE" | "UNSUPPORTED";
+  targetTemperature: number | null;
+  relativeDelta: number | null;
+}
+
+export interface AssistantTurnResponse {
+  sessionId: string;
+  reply: string;
+  interpreter: "RULE_BASED" | "LLM";
+  intent: AgentIntent;
+  toolName: string | null;
+  command: CommandExecutionResult | null;
+}
