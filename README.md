@@ -1,56 +1,122 @@
-# AI Smart Cockpit
+# AI 智能座舱
 
-AI 智能座舱语音助手与远程车辆交互系统。
+基于 AI Agent 的智能座舱语音助手与远程车辆交互系统，用于大众创新大赛项目开发与演示。项目以座舱语音交互为核心，由 Java 后端统一管理车辆权限、设备指令和真实执行结果，通过软件虚拟汽车完成首版测试。
 
-## Prerequisites
+## V1.0 目标
 
-- Java 21
-- Docker Desktop
-- Node.js 22 or newer
-- IntelliJ IDEA for the backend and VS Code for the frontend
+V1.0 要打通一条可复现的三端业务闭环：
 
-Use a Maven 3.9.x runtime in IntelliJ IDEA. Maven 3.10.x is not supported by older IDEA versions.
+```text
+座舱语音或文字 / 手机远程操作
+              ↓
+        Java 统一控制服务
+              ↓
+     AI Agent 或手动控制入口
+              ↓
+         虚拟汽车实际执行
+              ↓
+   REST 状态快照 + WebSocket 事件
+              ↓
+       手机端与座舱端同步显示
+```
 
-## Local configuration
+首个里程碑是：在座舱界面输入“把空调调到24度”，系统完成指令校验、工具调用、虚拟空调执行、状态更新、界面显示、助手回复和 `commandId` 审计。
 
-The repository keeps an empty local `.env` and commits only `.env.example`.
-The `.env` file is ignored by Git because it will contain model and speech API credentials.
+## 当前进度
+
+已完成后端第一条纵向链路：
+
+- Spring Boot 4.1.3 + Java 21 基础工程。
+- MySQL 8.4 和 Flyway 数据库迁移。
+- 虚拟汽车 `CAR-001`，初始空调温度为 26°C。
+- 车辆状态查询、空调温度控制和指令结果查询接口。
+- `commandId`、指令状态、实际执行结果和幂等键持久化。
+- 温度参数校验、状态版本递增和统一异常响应。
+- 后端自动化测试，以及真实 MySQL 下的 `26°C → 24°C` 验收。
+
+尚未开始：
+
+- Vue 3 座舱端和手机端。
+- Spring AI Agent 与自然语言工具调用。
+- WebSocket 多端实时同步。
+- ASR、TTS 语音闭环。
+- 用户登录、车辆绑定和正式权限体系。
+
+## 技术栈
+
+| 层次 | 当前或计划技术 |
+|---|---|
+| 后端 | Java 21、Spring Boot、Spring Web、Spring Data JPA |
+| 数据 | MySQL 8.4、Flyway |
+| AI | Spring AI、云端大模型、白名单 Tool Calling |
+| 前端 | Vue 3、TypeScript、Vite、Pinia、Vue Router、Axios |
+| 通信 | REST；后续增加 WebSocket，MQTT 暂不引入 |
+| 语音 | MediaRecorder、云端 ASR、云端 TTS |
+| 工程 | Maven、Docker Compose、Git |
+
+## 项目结构
+
+```text
+AI-Smart-Cockpit/
+├── docs/                 API 文档
+├── src/main/java/        后端业务代码
+├── src/main/resources/
+│   ├── db/migration/     Flyway 数据库迁移
+│   └── application.properties
+├── src/test/             自动化测试
+├── compose.yml           MySQL 本地开发环境
+├── .env.example          环境变量模板
+├── README.md             项目入口说明
+├── 技术细节.md           架构、链路与关键实现
+└── 问题与决策记录.md     问题、方案、解决过程与验证证据
+```
+
+后端按职责划分为：
+
+- `vehicle`：车辆控制入口与统一业务服务。
+- `device`：车辆状态模型、设备适配器和模拟汽车。
+- `command`：指令生命周期、执行结果与审计记录。
+- `common`：统一响应和异常处理。
+- `system`：健康检查。
+
+## 本地启动
+
+准备 Java 21、Docker Desktop 和 Node.js 22 或更高版本。
+
+复制环境变量模板：
 
 ```bash
 cp .env.example .env
 ```
 
-## Start MySQL
+启动 MySQL：
 
 ```bash
 docker compose up -d mysql
 docker compose ps
 ```
 
-## Run the backend
+项目开发数据库使用宿主机端口 `3307`，避免与已有 MySQL 的 `3306` 端口冲突。
+
+启动后端：
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-Check the service:
+检查服务：
 
 ```bash
 curl http://localhost:8080/api/v1/health
 ```
 
-## Vehicle API
-
-The first vertical slice contains the simulated vehicle `CAR-001`.
-Its initial climate temperature is 26 degrees Celsius.
-
-Query the actual vehicle state:
+查询虚拟汽车状态：
 
 ```bash
 curl http://localhost:8080/api/v1/vehicles/CAR-001/status
 ```
 
-Set the climate temperature:
+设置空调温度：
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/vehicles/CAR-001/commands \
@@ -64,26 +130,66 @@ curl -X POST http://localhost:8080/api/v1/vehicles/CAR-001/commands \
   }'
 ```
 
-Query the command result:
+## 核心接口
 
-```bash
-curl http://localhost:8080/api/v1/commands/{commandId}
+| 方法 | 路径 | 用途 |
+|---|---|---|
+| GET | `/api/v1/health` | 后端健康检查 |
+| GET | `/api/v1/vehicles/{id}/status` | 查询车辆实际状态 |
+| POST | `/api/v1/vehicles/{id}/commands` | 下发车辆控制指令 |
+| GET | `/api/v1/commands/{id}` | 查询指令状态和执行结果 |
+
+完整字段见 [API.md](docs/API.md)。
+
+## 环境变量
+
+真实 `.env` 不进入 Git。模型和语音服务密钥只能保存在本地或部署环境：
+
+```text
+LLM_PROVIDER
+LLM_API_KEY
+LLM_BASE_URL
+LLM_MODEL
+
+ASR_PROVIDER
+ASR_API_KEY
+TTS_PROVIDER
+TTS_API_KEY
 ```
 
-Database schema changes are managed by Flyway from
-`src/main/resources/db/migration`.
+## IDEA 注意事项
 
-Expected response:
+项目 Maven Wrapper 使用 Maven 3.10.2。部分旧版 IntelliJ IDEA 在导入 Maven 3.10 时会报 `ArtifactHandlerManager` 的 Guice 错误。
 
-```json
-{
-  "success": true,
-  "code": "OK",
-  "message": "service is healthy",
-  "data": {
-    "application": "AI-Smart-Cockpit",
-    "status": "UP"
-  },
-  "occurredAt": "..."
-}
-```
+旧版 IDEA 可把 Maven Home 设置为 Bundled Maven 或本机 Maven 3.9.x；也可以升级到支持 Maven 3.10 的 IDEA 版本。
+
+## 开发顺序
+
+1. 工程基础与数据库。
+2. 虚拟汽车及空调控制。
+3. 座舱界面与手动控制。
+4. 文字 Agent 与白名单工具。
+5. 手机、WebSocket 和状态同步。
+6. ASR、TTS 完整语音闭环。
+7. 权限、异常、测试、部署和竞赛演示。
+
+当前只完成了第 1 至第 2 阶段。
+
+## 开发约束
+
+- Agent、手机端和座舱端共用同一套 `VehicleControlService`。
+- 模型只负责理解和选择白名单工具，不能决定最终权限。
+- 只有设备执行端返回结果后，指令才能标记成功。
+- 车辆状态以执行端快照为唯一主数据。
+- V1.0 不引入多 Agent、MQTT、复杂向量数据库或真实车辆动力学。
+- 所有车辆场景使用 Mock 数据，不控制真实汽车。
+
+## 开发文档
+
+- [API.md](docs/API.md)：接口、请求字段与响应示例。
+- [技术细节.md](技术细节.md)：当前架构、分层职责和完整执行链路。
+- [问题与决策记录.md](问题与决策记录.md)：已知问题、技术决策、解决标准和验证证据。
+
+## 协作约定
+
+未经项目负责人明确允许，不执行远程仓库推送。
