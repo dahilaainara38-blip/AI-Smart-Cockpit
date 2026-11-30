@@ -39,6 +39,40 @@ Check the service:
 curl http://localhost:8080/api/v1/health
 ```
 
+## Vehicle API
+
+The first vertical slice contains the simulated vehicle `CAR-001`.
+Its initial climate temperature is 26 degrees Celsius.
+
+Query the actual vehicle state:
+
+```bash
+curl http://localhost:8080/api/v1/vehicles/CAR-001/status
+```
+
+Set the climate temperature:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/vehicles/CAR-001/commands \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: demo-temperature-24' \
+  -d '{
+    "commandType": "SET_CLIMATE_TEMPERATURE",
+    "parameters": {
+      "temperature": 24
+    }
+  }'
+```
+
+Query the command result:
+
+```bash
+curl http://localhost:8080/api/v1/commands/{commandId}
+```
+
+Database schema changes are managed by Flyway from
+`src/main/resources/db/migration`.
+
 Expected response:
 
 ```json
