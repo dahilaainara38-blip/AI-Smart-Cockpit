@@ -11,4 +11,9 @@ public interface VehicleCommandRepository extends JpaRepository<VehicleCommandEn
 			String vehicleId,
 			String idempotencyKey
 	);
+
+	long countByVehicleIdAndIdempotencyKey(
+			String vehicleId,
+			String idempotencyKey
+	);
 }

@@ -6,6 +6,7 @@ import com.example.aismartcockpit.command.model.CommandStatus;
 import com.example.aismartcockpit.command.model.CommandType;
 import com.example.aismartcockpit.command.model.CreateVehicleCommandRequest;
 import com.example.aismartcockpit.command.repository.VehicleCommandRepository;
+import com.example.aismartcockpit.command.service.KeyedLockManager;
 import com.example.aismartcockpit.common.error.BusinessException;
 import com.example.aismartcockpit.device.adapter.VehicleDeviceAdapter;
 import com.example.aismartcockpit.device.model.DeviceCommand;
@@ -15,8 +16,12 @@ import com.example.aismartcockpit.device.model.WindowState;
 import com.example.aismartcockpit.vehicle.model.VehicleStatusResponse;
 import com.example.aismartcockpit.vehicle.repository.VehicleRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -41,17 +46,26 @@ public class VehicleControlService {
 	private final VehicleCommandRepository commandRepository;
 	private final VehicleDeviceAdapter deviceAdapter;
 	private final ObjectMapper objectMapper;
+	private final KeyedLockManager lockManager;
+	private final TransactionTemplate transactionTemplate;
 
 	public VehicleControlService(
 			VehicleRepository vehicleRepository,
 			VehicleCommandRepository commandRepository,
 			VehicleDeviceAdapter deviceAdapter,
-			ObjectMapper objectMapper
+			ObjectMapper objectMapper,
+			KeyedLockManager lockManager,
+			PlatformTransactionManager transactionManager
 	) {
 		this.vehicleRepository = vehicleRepository;
 		this.commandRepository = commandRepository;
 		this.deviceAdapter = deviceAdapter;
 		this.objectMapper = objectMapper;
+		this.lockManager = lockManager;
+		this.transactionTemplate = new TransactionTemplate(transactionManager);
+		this.transactionTemplate.setPropagationBehavior(
+				TransactionDefinition.PROPAGATION_REQUIRES_NEW
+		);
 	}
 
 	@Transactional(readOnly = true)
@@ -68,7 +82,6 @@ public class VehicleControlService {
 		return new VehicleStatusResponse(result.stateVersion(), result.state());
 	}
 
-	@Transactional
 	public CommandExecutionResult executeCommand(
 			String vehicleId,
 			CreateVehicleCommandRequest request,
@@ -78,22 +91,75 @@ public class VehicleControlService {
 		requireVehicle(vehicleId);
 		validateCommand(request);
 		String payloadHash = idempotencyPayloadHash(request);
+		String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
 
-		if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+		if (normalizedKey == null) {
+			return executeInNewTransaction(
+					vehicleId,
+					request,
+					requestedBy,
+					null,
+					payloadHash
+			);
+		}
+
+		String lockKey = vehicleId + "\n" + normalizedKey;
+		return lockManager.withLock(lockKey, () -> {
+			try {
+				return executeInNewTransaction(
+						vehicleId,
+						request,
+						requestedBy,
+						normalizedKey,
+						payloadHash
+				);
+			}
+			catch (DataIntegrityViolationException exception) {
+				return resolveConcurrentDuplicate(
+						vehicleId,
+						normalizedKey,
+						payloadHash
+				);
+			}
+		});
+	}
+
+	private CommandExecutionResult executeInNewTransaction(
+			String vehicleId,
+			CreateVehicleCommandRequest request,
+			String requestedBy,
+			String idempotencyKey,
+			String payloadHash
+	) {
+		CommandExecutionResult result = transactionTemplate.execute(status ->
+				executeCommandInTransaction(
+						vehicleId,
+						request,
+						requestedBy,
+						idempotencyKey,
+						payloadHash
+				)
+		);
+		if (result == null) {
+			throw new IllegalStateException("vehicle command transaction returned null");
+		}
+		return result;
+	}
+
+	private CommandExecutionResult executeCommandInTransaction(
+			String vehicleId,
+			CreateVehicleCommandRequest request,
+			String requestedBy,
+			String idempotencyKey,
+			String payloadHash
+	) {
+		if (idempotencyKey != null) {
 			var existing = commandRepository.findByVehicleIdAndIdempotencyKey(
 					vehicleId,
 					idempotencyKey
 			);
 			if (existing.isPresent()) {
-				VehicleCommandEntity command = existing.get();
-				if (payloadHash.equals(command.getIdempotencyPayloadHash())) {
-					return toResult(command);
-				}
-				throw new BusinessException(
-						"IDEMPOTENCY_KEY_REUSED",
-						"idempotency key was already used with different parameters",
-						HttpStatus.CONFLICT
-				);
+				return matchExisting(existing.get(), payloadHash);
 			}
 		}
 
@@ -104,7 +170,7 @@ public class VehicleControlService {
 				requestedBy,
 				request.commandType(),
 				writeJson(request.parameters()),
-				normalizeIdempotencyKey(idempotencyKey),
+				idempotencyKey,
 				payloadHash
 		);
 		commandRepository.saveAndFlush(command);
@@ -126,6 +192,52 @@ public class VehicleControlService {
 		commandRepository.saveAndFlush(command);
 
 		return toResult(command);
+	}
+
+	private CommandExecutionResult resolveConcurrentDuplicate(
+			String vehicleId,
+			String idempotencyKey,
+			String payloadHash
+	) {
+		for (int attempt = 0; attempt < 5; attempt++) {
+			CommandExecutionResult result = transactionTemplate.execute(status ->
+					commandRepository.findByVehicleIdAndIdempotencyKey(
+							vehicleId,
+							idempotencyKey
+					)
+					.map(command -> matchExisting(command, payloadHash))
+					.orElse(null)
+			);
+			if (result != null) {
+				return result;
+			}
+			try {
+				Thread.sleep(25);
+			}
+			catch (InterruptedException exception) {
+				Thread.currentThread().interrupt();
+				break;
+			}
+		}
+		throw new BusinessException(
+				"IDEMPOTENCY_REQUEST_IN_PROGRESS",
+				"an idempotent request with this key is still in progress",
+				HttpStatus.CONFLICT
+		);
+	}
+
+	private CommandExecutionResult matchExisting(
+			VehicleCommandEntity command,
+			String payloadHash
+	) {
+		if (payloadHash.equals(command.getIdempotencyPayloadHash())) {
+			return toResult(command);
+		}
+		throw new BusinessException(
+				"IDEMPOTENCY_KEY_REUSED",
+				"idempotency key was already used with different parameters",
+				HttpStatus.CONFLICT
+		);
 	}
 
 	@Transactional(readOnly = true)

@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.context.jdbc.SqlConfig;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
@@ -14,6 +16,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @Transactional
+@Sql(
+		scripts = "/test-data-reset.sql",
+		config = @SqlConfig(transactionMode = SqlConfig.TransactionMode.ISOLATED)
+)
 class VehicleReadToolsTests {
 
 	@Autowired
