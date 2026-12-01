@@ -87,4 +87,13 @@ class DeepSeekIntentParserTests {
 				"set_seat_ventilation"
 		);
 	}
+
+	@Test
+	void emptyActionPlanBecomesUnsupported() {
+		AgentIntent intent = parser.parse(
+				"{\"action\":\"PROPOSE_VEHICLE_ACTIONS\",\"actions\":[]}"
+		);
+
+		assertThat(intent.type()).isEqualTo(AgentIntentType.UNSUPPORTED);
+	}
 }

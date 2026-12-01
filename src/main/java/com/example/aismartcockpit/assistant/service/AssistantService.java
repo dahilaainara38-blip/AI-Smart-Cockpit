@@ -1,5 +1,7 @@
 package com.example.aismartcockpit.assistant.service;
 
+import com.example.aismartcockpit.assistant.agent.AgentRequestRouter;
+import com.example.aismartcockpit.assistant.agent.DynamicVehicleInspectionAgent;
 import com.example.aismartcockpit.assistant.entity.AssistantMessageEntity;
 import com.example.aismartcockpit.assistant.entity.AssistantSessionContextEntity;
 import com.example.aismartcockpit.assistant.entity.AssistantSessionEntity;
@@ -22,6 +24,9 @@ import com.example.aismartcockpit.command.model.CommandExecutionResult;
 import com.example.aismartcockpit.command.model.CommandStatus;
 import com.example.aismartcockpit.common.error.BusinessException;
 import com.example.aismartcockpit.vehicle.service.VehicleControlService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +43,8 @@ import java.util.UUID;
 @Service
 public class AssistantService {
 
+	private static final Logger log = LoggerFactory.getLogger(AssistantService.class);
+
 	private static final String DEMO_USER = "demo-user";
 	private static final String VEHICLE_ID = "CAR-001";
 	private static final String CLIMATE_TOOL = "set_climate_temperature";
@@ -47,6 +54,8 @@ public class AssistantService {
 
 	private final IntentInterpreter intentInterpreter;
 	private final ConfirmationInterpreter confirmationInterpreter;
+	private final AgentRequestRouter requestRouter;
+	private final ObjectProvider<DynamicVehicleInspectionAgent> dynamicAgentProvider;
 	private final VehicleControlService vehicleControlService;
 	private final VehicleToolRegistry toolRegistry;
 	private final AssistantSessionRepository sessionRepository;
@@ -57,6 +66,8 @@ public class AssistantService {
 	public AssistantService(
 			IntentInterpreter intentInterpreter,
 			ConfirmationInterpreter confirmationInterpreter,
+			AgentRequestRouter requestRouter,
+			ObjectProvider<DynamicVehicleInspectionAgent> dynamicAgentProvider,
 			VehicleControlService vehicleControlService,
 			VehicleToolRegistry toolRegistry,
 			AssistantSessionRepository sessionRepository,
@@ -66,6 +77,8 @@ public class AssistantService {
 	) {
 		this.intentInterpreter = intentInterpreter;
 		this.confirmationInterpreter = confirmationInterpreter;
+		this.requestRouter = requestRouter;
+		this.dynamicAgentProvider = dynamicAgentProvider;
 		this.vehicleControlService = vehicleControlService;
 		this.toolRegistry = toolRegistry;
 		this.sessionRepository = sessionRepository;
@@ -131,14 +144,16 @@ public class AssistantService {
 		}
 
 		int currentTemperature = currentTemperature();
-		InterpretationResult interpretation = intentInterpreter.interpret(
-				new InterpretationContext(
-						message,
-						currentTemperature,
-						recentMessages,
-						context.getPendingTool(),
-						readPendingParameters(context.getPendingParametersJson())
-				)
+		InterpretationContext interpretationContext = new InterpretationContext(
+				message,
+				currentTemperature,
+				recentMessages,
+				context.getPendingTool(),
+				readPendingParameters(context.getPendingParametersJson())
+		);
+		InterpretationResult interpretation = interpret(
+				message,
+				interpretationContext
 		);
 		AgentIntent intent = interpretation.intent();
 
@@ -200,6 +215,29 @@ public class AssistantService {
 				null,
 				List.of()
 		);
+	}
+
+	private InterpretationResult interpret(
+			String message,
+			InterpretationContext interpretationContext
+	) {
+		if (requestRouter.requiresDynamicInspection(message)) {
+			DynamicVehicleInspectionAgent dynamicAgent =
+					dynamicAgentProvider.getIfAvailable();
+			if (dynamicAgent != null) {
+				try {
+					return dynamicAgent.interpret(interpretationContext, VEHICLE_ID);
+				}
+				catch (RuntimeException exception) {
+					log.warn(
+							"Dynamic read-only vehicle inspection failed; "
+									+ "falling back to structured interpreter",
+							exception
+					);
+				}
+			}
+		}
+		return intentInterpreter.interpret(interpretationContext);
 	}
 
 	private AssistantTurnResponse executePlan(

@@ -38,6 +38,7 @@ V1.0 要打通一条可复现的三端业务闭环：
 - 两分钟有效的多轮待确认动作、确定性确认/取消和会话隔离。
 - DeepSeek 单句多动作计划与 Java Workflow，支持空调温度和座椅通风独立指令。
 - CABIN 手动控制与 Agent 工具覆盖车窗、氛围灯和车门锁。
+- 第一阶段动态 Agent：Request Router + Spring AI 只读 Tool Calling + Java 写操作审核。
 
 尚未开始：
 

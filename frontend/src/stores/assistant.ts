@@ -7,7 +7,13 @@ export interface AssistantMessage {
   role: "user" | "assistant";
   text: string;
   toolName?: string;
-  interpreter?: "RULE_BASED" | "LLM" | "DEEPSEEK" | "CONFIRMATION";
+  interpreter?:
+    | "RULE_BASED"
+    | "LLM"
+    | "DEEPSEEK"
+    | "DEEPSEEK_TOOL_CALL"
+    | "DEEPSEEK_DYNAMIC"
+    | "CONFIRMATION";
   commandCount?: number;
 }
 
@@ -17,7 +23,12 @@ export const useAssistantStore = defineStore("assistant", () => {
   const pending = ref(false);
   const error = ref("");
   const interpreter = ref<
-    "RULE_BASED" | "LLM" | "DEEPSEEK" | "CONFIRMATION"
+    | "RULE_BASED"
+    | "LLM"
+    | "DEEPSEEK"
+    | "DEEPSEEK_TOOL_CALL"
+    | "DEEPSEEK_DYNAMIC"
+    | "CONFIRMATION"
   >("RULE_BASED");
   const sessionState = ref<"IDLE" | "AWAITING_CONFIRMATION">("IDLE");
 

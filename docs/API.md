@@ -142,6 +142,11 @@ When DeepSeek is configured, `interpreter` is returned as `DEEPSEEK`.
 Model failures automatically fall back to the rule-based interpreter, in which
 case the response reports `RULE_BASED`.
 
+For dynamic inspection requests, `interpreter` can also be:
+
+- `DEEPSEEK_TOOL_CALL`: read-only Spring AI tools were called before planning.
+- `DEEPSEEK_DYNAMIC`: dynamic planning completed without a read-only tool call.
+
 An indirect request returns `PROPOSE_CLIMATE_TEMPERATURE` and
 `sessionState=AWAITING_CONFIRMATION` without creating a vehicle command. Send
 the next turn with the same `sessionId` and a message such as `可以` or `不用`.

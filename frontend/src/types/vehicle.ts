@@ -100,7 +100,13 @@ export interface AgentIntent {
 export interface AssistantTurnResponse {
   sessionId: string;
   reply: string;
-  interpreter: "RULE_BASED" | "LLM" | "DEEPSEEK" | "CONFIRMATION";
+  interpreter:
+    | "RULE_BASED"
+    | "LLM"
+    | "DEEPSEEK"
+    | "DEEPSEEK_TOOL_CALL"
+    | "DEEPSEEK_DYNAMIC"
+    | "CONFIRMATION";
   intent: AgentIntent;
   toolName: string | null;
   command: CommandExecutionResult | null;

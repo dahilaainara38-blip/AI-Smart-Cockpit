@@ -44,6 +44,9 @@ public class DeepSeekIntentParser {
 		if ("EXECUTE_VEHICLE_ACTIONS".equals(action)
 				|| "PROPOSE_VEHICLE_ACTIONS".equals(action)) {
 			List<AgentAction> actions = parseActions(json.get("actions"));
+			if (actions.isEmpty()) {
+				return AgentIntent.unsupported();
+			}
 			return "PROPOSE_VEHICLE_ACTIONS".equals(action)
 					? AgentIntent.proposeActions(actions)
 					: AgentIntent.executeActions(actions);
@@ -71,8 +74,11 @@ public class DeepSeekIntentParser {
 	}
 
 	private List<AgentAction> parseActions(JsonNode actionsNode) {
-		if (actionsNode == null || !actionsNode.isArray() || actionsNode.isEmpty()) {
+		if (actionsNode == null || !actionsNode.isArray()) {
 			throw new IllegalStateException("DeepSeek response has no actions");
+		}
+		if (actionsNode.size() == 0) {
+			return List.of();
 		}
 
 		List<AgentAction> actions = new ArrayList<>();

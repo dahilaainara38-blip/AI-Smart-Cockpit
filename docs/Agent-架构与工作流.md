@@ -4,7 +4,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | 首批工作流已实现，Spring AI 自动 Tool Calling 尚未启用 |
+| 状态 | 第一阶段动态只读 Tool Calling 已实现 |
 | 当前模式 | 单 Agent + 结构化动作 + Java Workflow |
 | 后续模式 | 按需接入 Spring AI ToolCallingAdvisor |
 
@@ -123,6 +123,16 @@ Spring AI 2.1 的 `ToolCallingAdvisor` 会递归执行模型请求的工具，�
 - 前端显示 `WORKFLOW / N COMMANDS`。
 - 车门解锁强制进入 `PROPOSAL` 并等待用户确认。
 - 旧单工具解释路径保持兼容。
+
+Agent V2 第一阶段：
+
+- `AgentRequestRouter` 将广泛检查类请求分给动态 Agent。
+- 明确控制请求继续使用结构化 Workflow。
+- Spring AI 只读工具读取真实车辆、空调、座椅、车窗和氛围灯状态。
+- `ToolContext` 由服务端注入 `vehicleId`，模型无法传入用户或车辆身份。
+- 单轮总工具调用上限为 3，单工具调用上限为 1。
+- 动态 Agent 只能提出写操作计划，写操作仍由 Java Workflow 执行。
+- 响应来源可区分 `DEEPSEEK_TOOL_CALL`、`DEEPSEEK_DYNAMIC` 和 `DEEPSEEK`。
 
 如启用，需要显式收紧限制：
 
