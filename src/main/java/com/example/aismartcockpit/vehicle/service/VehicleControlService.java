@@ -15,6 +15,8 @@ import com.example.aismartcockpit.device.model.VehicleState;
 import com.example.aismartcockpit.device.model.WindowState;
 import com.example.aismartcockpit.vehicle.model.VehicleStatusResponse;
 import com.example.aismartcockpit.vehicle.repository.VehicleRepository;
+import com.example.aismartcockpit.websocket.VehicleCommandCompletedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -48,6 +50,7 @@ public class VehicleControlService {
 	private final ObjectMapper objectMapper;
 	private final KeyedLockManager lockManager;
 	private final TransactionTemplate transactionTemplate;
+	private final ApplicationEventPublisher eventPublisher;
 
 	public VehicleControlService(
 			VehicleRepository vehicleRepository,
@@ -55,13 +58,15 @@ public class VehicleControlService {
 			VehicleDeviceAdapter deviceAdapter,
 			ObjectMapper objectMapper,
 			KeyedLockManager lockManager,
-			PlatformTransactionManager transactionManager
+			PlatformTransactionManager transactionManager,
+			ApplicationEventPublisher eventPublisher
 	) {
 		this.vehicleRepository = vehicleRepository;
 		this.commandRepository = commandRepository;
 		this.deviceAdapter = deviceAdapter;
 		this.objectMapper = objectMapper;
 		this.lockManager = lockManager;
+		this.eventPublisher = eventPublisher;
 		this.transactionTemplate = new TransactionTemplate(transactionManager);
 		this.transactionTemplate.setPropagationBehavior(
 				TransactionDefinition.PROPAGATION_REQUIRES_NEW
@@ -191,7 +196,9 @@ public class VehicleControlService {
 		}
 		commandRepository.saveAndFlush(command);
 
-		return toResult(command);
+		CommandExecutionResult result = toResult(command);
+		eventPublisher.publishEvent(new VehicleCommandCompletedEvent(result));
+		return result;
 	}
 
 	private CommandExecutionResult resolveConcurrentDuplicate(

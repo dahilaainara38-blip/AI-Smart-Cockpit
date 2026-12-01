@@ -4,7 +4,7 @@ import { storeToRefs } from "pinia";
 import { useVehicleStore } from "../stores/vehicle";
 
 const store = useVehicleStore();
-const { lastCommand, stateVersion } = storeToRefs(store);
+const { lastCommand, realtimeConnected, stateVersion } = storeToRefs(store);
 
 const commandReference = computed(() =>
   lastCommand.value
@@ -25,7 +25,9 @@ const commandReference = computed(() =>
       <strong>{{ commandReference }}</strong>
     </div>
     <div class="system-cluster right">
-      <span>5G / CONNECTED</span>
+      <span :class="{ 'realtime-online': realtimeConnected }">
+        {{ realtimeConnected ? "REALTIME / CONNECTED" : "REALTIME / RECONNECTING" }}
+      </span>
       <span class="microphone">MIC READY</span>
     </div>
   </footer>
@@ -59,6 +61,10 @@ const commandReference = computed(() =>
 }
 
 .microphone {
+  color: var(--ice);
+}
+
+.realtime-online {
   color: var(--ice);
 }
 

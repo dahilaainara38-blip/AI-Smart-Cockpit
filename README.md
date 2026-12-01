@@ -26,7 +26,7 @@ V1.0 要打通一条可复现的三端业务闭环：
 
 已完成后端第一条纵向链路：
 
-- Spring Boot 4.1.3 + Java 21 基础工程。
+- Spring Boot 4.2.0 + Java 21 基础工程。
 - MySQL 8.4 和 Flyway 数据库迁移。
 - 虚拟汽车 `CAR-001`，初始空调温度为 26°C。
 - 车辆状态查询、空调温度控制和指令结果查询接口。
@@ -40,12 +40,11 @@ V1.0 要打通一条可复现的三端业务闭环：
 - CABIN 手动控制与 Agent 工具覆盖车窗、氛围灯和车门锁。
 - 第一阶段动态 Agent：Request Router + Spring AI 只读 Tool Calling + Java 写操作审核。
 - 第二阶段写工具确认：Spring AI 暂停写 Tool Call，数据库保存动作计划，用户许可后由 Java Workflow 执行。
+- WebSocket 多端实时状态同步：事务提交后广播、断线重连、事件去重和版本防回退。
 
 尚未开始：
 
 - Vue 3 手机端。
-- Spring AI 云端模型接入与复杂自然语言理解。
-- WebSocket 多端实时同步。
 - ASR、TTS 语音闭环。
 - 用户登录、车辆绑定和正式权限体系。
 
@@ -57,7 +56,7 @@ V1.0 要打通一条可复现的三端业务闭环：
 | 数据 | MySQL 8.4、Flyway |
 | AI | Spring AI、云端大模型、白名单 Tool Calling |
 | 前端 | Vue 3、TypeScript、Vite、Pinia、Vue Router、Axios |
-| 通信 | REST；后续增加 WebSocket，MQTT 暂不引入 |
+| 通信 | REST + WebSocket；MQTT 暂不引入 |
 | 语音 | MediaRecorder、云端 ASR、云端 TTS |
 | 工程 | Maven、Docker Compose、Git |
 
@@ -126,7 +125,7 @@ npm run dev
 http://localhost:5173/cockpit
 ```
 
-开发服务器会把 `/api` 请求代理到 `http://localhost:8080`。
+开发服务器会把 `/api` 和 `/ws` 请求代理到 `http://localhost:8080`。
 前端生产构建使用 `cd frontend && npm run build`。
 
 检查服务：
@@ -163,6 +162,7 @@ curl -X POST http://localhost:8080/api/v1/vehicles/CAR-001/commands \
 | GET | `/api/v1/vehicles/{id}/status` | 查询车辆实际状态 |
 | POST | `/api/v1/vehicles/{id}/commands` | 下发车辆控制指令 |
 | GET | `/api/v1/commands/{id}` | 查询指令状态和执行结果 |
+| WS | `/ws/v1/vehicles/{id}` | 订阅车辆指令和状态变更事件 |
 
 完整字段见 [API.md](docs/API.md)。
 
@@ -225,7 +225,7 @@ LLM_MODEL=deepseek-flash
 6. ASR、TTS 完整语音闭环。
 7. 权限、异常、测试、部署和竞赛演示。
 
-当前只完成了第 1 至第 3 阶段。
+当前已完成第 1 至第 4 阶段，并完成第 5 阶段的后端与 Web 座舱实时同步；手机端和完整语音闭环仍待开发。
 
 ## 开发约束
 

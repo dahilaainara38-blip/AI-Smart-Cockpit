@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted } from "vue";
+import { onBeforeUnmount, onMounted } from "vue";
 import { storeToRefs } from "pinia";
 import AssistantStage from "../components/AssistantStage.vue";
 import ClimateControl from "../components/ClimateControl.vue";
@@ -11,7 +11,12 @@ const store = useVehicleStore();
 const { state, stateVersion, loading } = storeToRefs(store);
 
 onMounted(() => {
+  store.connectRealtime();
   void store.refresh();
+});
+
+onBeforeUnmount(() => {
+  store.disconnectRealtime();
 });
 </script>
 

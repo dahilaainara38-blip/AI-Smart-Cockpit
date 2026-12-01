@@ -87,6 +87,54 @@ The returned state comes from the simulated device after execution.
 
 Returns the stored command status and the actual device result.
 
+## Vehicle realtime events
+
+`WS /ws/v1/vehicles/{vehicleId}`
+
+The client subscribes with a WebSocket connection:
+
+```text
+ws://localhost:5173/ws/v1/vehicles/CAR-001
+```
+
+The Vite development server proxies `/ws` to `ws://localhost:8080`.
+For a separately deployed frontend, set `VITE_WS_BASE_URL` to the backend
+WebSocket origin, for example `wss://cockpit.example.com`.
+
+Event envelope:
+
+```json
+{
+  "eventId": "EVT-...",
+  "eventType": "DEVICE_STATE_CHANGED",
+  "vehicleId": "CAR-001",
+  "commandId": "CMD-...",
+  "occurredAt": "2026-12-01T10:00:00Z",
+  "payload": {
+    "state": {},
+    "stateVersion": 2
+  }
+}
+```
+
+Event types:
+
+| eventType | Payload | Meaning |
+|---|---|---|
+| `COMMAND_STATUS_CHANGED` | `commandType`, `status`, `message` | Final command state |
+| `DEVICE_STATE_CHANGED` | `state`, `stateVersion` | Actual device state after a successful command |
+
+Events are emitted only after the database transaction commits. An idempotent
+replay does not emit duplicate events.
+
+Clients should ignore duplicate `eventId` values and must not replace a newer
+state with an event whose `stateVersion` is lower. After reconnecting, clients
+should call the REST status endpoint to restore the latest complete snapshot.
+
+Browser origins are restricted by the backend
+`WS_ALLOWED_ORIGIN_PATTERNS` setting. Local development defaults to
+`http://localhost:*` and `http://127.0.0.1:*`.
+
 ## Assistant session
 
 `POST /api/v1/assistant/sessions`
