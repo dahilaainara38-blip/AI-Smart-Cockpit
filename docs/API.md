@@ -248,12 +248,19 @@ for each device operation:
 
 `POST /api/v1/speech/transcriptions`
 
+The backend selects its implementation with `SPEECH_PROVIDER=placeholder`
+(default) or `SPEECH_PROVIDER=aliyun`.
+
 Multipart request:
 
 | Field | Required | Description |
 |---|---|---|
 | `audio` | Yes | Audio recording with an `audio/*` content type, up to 10 MB |
 | `demoTranscript` | No | Demo text used by the placeholder ASR provider |
+
+The browser recorder produces a mono 16 kHz WAV file. Aliyun short sentence
+recognition uses the project AppKey, a cached temporary NLS token, and the
+`/stream/v1/asr` REST API.
 
 Without `demoTranscript`, the placeholder provider returns the configured
 `SPEECH_PLACEHOLDER_TRANSCRIPT`, which defaults to `把空调调到24度`.
@@ -302,3 +309,25 @@ Placeholder response:
 The frontend uses the browser `speechSynthesis` API as a local demo fallback
 when the provider returns no audio. Replacing the backend `SpeechProvider`
 implementation will enable cloud audio without changing the UI contract.
+
+With `SPEECH_PROVIDER=aliyun`, the backend calls `/stream/v1/tts`, returns the
+generated MP3 or WAV as Base64, and reports `provider=ALIYUN`. Text longer than
+300 characters is split at sentence boundaries and synthesized in segments.
+
+Aliyun configuration:
+
+```text
+SPEECH_PROVIDER=aliyun
+ALIYUN_ACCESS_KEY_ID=...
+ALIYUN_ACCESS_KEY_SECRET=...
+ALIYUN_NLS_APP_KEY=...
+ALIYUN_NLS_REGION=cn-shanghai
+ALIYUN_NLS_TOKEN_ENDPOINT=https://nls-meta.cn-shanghai.aliyuncs.com/
+ALIYUN_NLS_GATEWAY_URL=https://nls-gateway-cn-shanghai.aliyuncs.com
+ALIYUN_TTS_VOICE=xiaoyun
+ALIYUN_TTS_FORMAT=mp3
+ALIYUN_SAMPLE_RATE=16000
+```
+
+Credentials are read only by the backend. Tokens and complete signed URLs must
+not be logged or returned to the browser.

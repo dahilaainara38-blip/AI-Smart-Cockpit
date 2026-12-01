@@ -5,12 +5,7 @@ import {
   transcribeAudio,
 } from "../api/speech";
 
-const RECORDING_MIME_TYPES = [
-  "audio/webm;codecs=opus",
-  "audio/mp4",
-  "audio/webm",
-  "audio/ogg;codecs=opus",
-];
+const TARGET_SAMPLE_RATE = 16_000;
 
 export const useVoiceStore = defineStore("voice", () => {
   const recording = ref(false);
@@ -22,15 +17,18 @@ export const useVoiceStore = defineStore("voice", () => {
   const transcriptionProvider = ref("");
   const synthesisProvider = ref("");
 
-  let mediaRecorder: MediaRecorder | null = null;
   let microphoneStream: MediaStream | null = null;
-  let audioChunks: Blob[] = [];
+  let audioContext: AudioContext | null = null;
+  let audioSource: MediaStreamAudioSourceNode | null = null;
+  let audioProcessor: ScriptProcessorNode | null = null;
+  let silentGain: GainNode | null = null;
+  let audioChunks: Float32Array[] = [];
   let recordingTimer: number | undefined;
   let activeAudio: HTMLAudioElement | null = null;
 
   const recordingSupported = computed(() =>
     typeof window !== "undefined" &&
-    "MediaRecorder" in window &&
+    ("AudioContext" in window || "webkitAudioContext" in window) &&
     Boolean(navigator.mediaDevices?.getUserMedia),
   );
 
@@ -49,20 +47,29 @@ export const useVoiceStore = defineStore("voice", () => {
       microphoneStream = await navigator.mediaDevices.getUserMedia({
         audio: true,
       });
-      const mimeType = RECORDING_MIME_TYPES.find((type) =>
-        MediaRecorder.isTypeSupported(type),
-      );
-      mediaRecorder = new MediaRecorder(
-        microphoneStream,
-        mimeType ? { mimeType } : undefined,
-      );
+      const AudioContextConstructor =
+        window.AudioContext ??
+        (window as typeof window & {
+          webkitAudioContext?: typeof AudioContext;
+        }).webkitAudioContext;
+      if (!AudioContextConstructor) {
+        throw new Error("AudioContext is not available");
+      }
+      audioContext = new AudioContextConstructor();
+      await audioContext.resume();
+      audioSource = audioContext.createMediaStreamSource(microphoneStream);
+      audioProcessor = audioContext.createScriptProcessor(4096, 1, 1);
+      silentGain = audioContext.createGain();
+      silentGain.gain.value = 0;
       audioChunks = [];
-      mediaRecorder.addEventListener("dataavailable", (event) => {
-        if (event.data.size > 0) {
-          audioChunks.push(event.data);
-        }
-      });
-      mediaRecorder.start();
+      audioProcessor.onaudioprocess = (event) => {
+        audioChunks.push(
+          new Float32Array(event.inputBuffer.getChannelData(0)),
+        );
+      };
+      audioSource.connect(audioProcessor);
+      audioProcessor.connect(silentGain);
+      silentGain.connect(audioContext.destination);
       recording.value = true;
       elapsedSeconds.value = 0;
       recordingTimer = window.setInterval(() => {
@@ -77,7 +84,7 @@ export const useVoiceStore = defineStore("voice", () => {
   }
 
   async function stopAndTranscribe(): Promise<string | null> {
-    if (!mediaRecorder || !recording.value) {
+    if (!audioProcessor || !recording.value) {
       return null;
     }
     transcribing.value = true;
@@ -123,9 +130,6 @@ export const useVoiceStore = defineStore("voice", () => {
   }
 
   function cancelRecording() {
-    if (mediaRecorder?.state === "recording") {
-      mediaRecorder.stop();
-    }
     releaseMicrophone();
     recording.value = false;
     transcribing.value = false;
@@ -141,32 +145,18 @@ export const useVoiceStore = defineStore("voice", () => {
   }
 
   function stopRecorder(): Promise<Blob> {
-    const recorder = mediaRecorder;
-    if (!recorder) {
+    if (!audioContext) {
       return Promise.reject(new Error("recorder is not initialized"));
     }
-    return new Promise((resolve, reject) => {
-      recorder.addEventListener(
-        "stop",
-        () => {
-          const type = recorder.mimeType || audioChunks[0]?.type || "audio/webm";
-          const audio = new Blob(audioChunks, { type });
-          releaseMicrophone();
-          if (audio.size === 0) {
-            reject(new Error("empty audio recording"));
-            return;
-          }
-          resolve(audio);
-        },
-        { once: true },
-      );
-      recorder.addEventListener(
-        "error",
-        () => reject(new Error("audio recorder failed")),
-        { once: true },
-      );
-      recorder.stop();
-    });
+    const sourceSampleRate = audioContext.sampleRate;
+    const samples = mergeAudioChunks(audioChunks);
+    releaseMicrophone();
+    if (samples.length === 0) {
+      return Promise.reject(new Error("empty audio recording"));
+    }
+    const resampled = resample(samples, sourceSampleRate, TARGET_SAMPLE_RATE);
+    const wav = encodeWav(resampled, TARGET_SAMPLE_RATE);
+    return Promise.resolve(new Blob([wav], { type: "audio/wav" }));
   }
 
   function releaseMicrophone() {
@@ -174,9 +164,17 @@ export const useVoiceStore = defineStore("voice", () => {
       window.clearInterval(recordingTimer);
       recordingTimer = undefined;
     }
+    audioProcessor?.disconnect();
+    audioProcessor = null;
+    audioSource?.disconnect();
+    audioSource = null;
+    silentGain?.disconnect();
+    silentGain = null;
     microphoneStream?.getTracks().forEach((track) => track.stop());
     microphoneStream = null;
-    mediaRecorder = null;
+    void audioContext?.close().catch(() => undefined);
+    audioContext = null;
+    audioChunks = [];
     recording.value = false;
   }
 
@@ -269,4 +267,72 @@ function readError(error: unknown, fallback: string): string {
     }
   }
   return fallback;
+}
+
+function mergeAudioChunks(chunks: Float32Array[]): Float32Array {
+  const totalLength = chunks.reduce((total, chunk) => total + chunk.length, 0);
+  const merged = new Float32Array(totalLength);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return merged;
+}
+
+function resample(
+  samples: Float32Array,
+  sourceRate: number,
+  targetRate: number,
+): Float32Array {
+  if (sourceRate === targetRate || samples.length === 0) {
+    return samples;
+  }
+  const ratio = sourceRate / targetRate;
+  const outputLength = Math.max(1, Math.round(samples.length / ratio));
+  const output = new Float32Array(outputLength);
+  for (let index = 0; index < outputLength; index += 1) {
+    const position = index * ratio;
+    const lower = Math.floor(position);
+    const upper = Math.min(lower + 1, samples.length - 1);
+    const fraction = position - lower;
+    output[index] =
+      samples[lower] * (1 - fraction) + samples[upper] * fraction;
+  }
+  return output;
+}
+
+function encodeWav(samples: Float32Array, sampleRate: number): ArrayBuffer {
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(buffer);
+  writeAscii(view, 0, "RIFF");
+  view.setUint32(4, 36 + samples.length * 2, true);
+  writeAscii(view, 8, "WAVE");
+  writeAscii(view, 12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeAscii(view, 36, "data");
+  view.setUint32(40, samples.length * 2, true);
+  let offset = 44;
+  for (const sample of samples) {
+    const value = Math.max(-1, Math.min(1, sample));
+    view.setInt16(
+      offset,
+      value < 0 ? value * 0x8000 : value * 0x7fff,
+      true,
+    );
+    offset += 2;
+  }
+  return buffer;
+}
+
+function writeAscii(view: DataView, offset: number, text: string) {
+  for (let index = 0; index < text.length; index += 1) {
+    view.setUint8(offset + index, text.charCodeAt(index));
+  }
 }

@@ -180,7 +180,7 @@ function markTypedInput() {
           {{ pending ? "…" : "发送" }}
         </button>
       </div>
-      <small>语音使用占位 ASR / TTS · 识别后请复核再发送</small>
+      <small>语音识别后请复核再发送 · 音频由后端语音服务处理</small>
     </form>
   </div>
 </template>

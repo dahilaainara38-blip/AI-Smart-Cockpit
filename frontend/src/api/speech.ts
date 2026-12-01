@@ -43,6 +43,9 @@ export async function synthesizeSpeech(
 }
 
 function audioFilename(contentType: string): string {
+  if (contentType.includes("wav")) {
+    return "voice.wav";
+  }
   if (contentType.includes("mp4")) {
     return "voice.m4a";
   }

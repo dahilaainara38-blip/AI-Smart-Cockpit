@@ -3,12 +3,19 @@ package com.example.aismartcockpit.speech.provider;
 import com.example.aismartcockpit.speech.model.SpeechSynthesisResponse;
 import com.example.aismartcockpit.speech.model.SpeechTranscriptionResponse;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.UUID;
 
 @Component
+@ConditionalOnProperty(
+		prefix = "cockpit.speech",
+		name = "provider",
+		havingValue = "placeholder",
+		matchIfMissing = true
+)
 public class PlaceholderSpeechProvider implements SpeechProvider {
 
 	private static final String PROVIDER = "PLACEHOLDER";
