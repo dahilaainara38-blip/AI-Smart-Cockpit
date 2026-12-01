@@ -27,18 +27,23 @@ public class DeepSeekIntentParser {
 
 		JsonNode json = objectMapper.readTree(content.substring(start, end + 1));
 		String action = json.path("action").asString("");
-		if (!"SET_CLIMATE_TEMPERATURE".equals(action)) {
+		if (!"SET_CLIMATE_TEMPERATURE".equals(action)
+				&& !"PROPOSE_CLIMATE_TEMPERATURE".equals(action)) {
 			return AgentIntent.unsupported();
 		}
 
 		JsonNode temperature = json.get("temperature");
 		if (temperature != null && temperature.isIntegralNumber()) {
-			return AgentIntent.absoluteTemperature(temperature.asInt());
+			return "PROPOSE_CLIMATE_TEMPERATURE".equals(action)
+					? AgentIntent.proposeAbsoluteTemperature(temperature.asInt())
+					: AgentIntent.absoluteTemperature(temperature.asInt());
 		}
 
 		JsonNode delta = json.get("delta");
 		if (delta != null && delta.isIntegralNumber()) {
-			return AgentIntent.relativeTemperature(delta.asInt());
+			return "PROPOSE_CLIMATE_TEMPERATURE".equals(action)
+					? AgentIntent.proposeRelativeTemperature(delta.asInt())
+					: AgentIntent.relativeTemperature(delta.asInt());
 		}
 
 		throw new IllegalStateException("DeepSeek response has no temperature or delta");

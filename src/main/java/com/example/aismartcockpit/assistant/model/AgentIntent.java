@@ -22,6 +22,22 @@ public record AgentIntent(
 		);
 	}
 
+	public static AgentIntent proposeAbsoluteTemperature(int temperature) {
+		return new AgentIntent(
+				AgentIntentType.PROPOSE_CLIMATE_TEMPERATURE,
+				temperature,
+				null
+		);
+	}
+
+	public static AgentIntent proposeRelativeTemperature(int delta) {
+		return new AgentIntent(
+				AgentIntentType.PROPOSE_CLIMATE_TEMPERATURE,
+				null,
+				delta
+		);
+	}
+
 	public static AgentIntent unsupported() {
 		return new AgentIntent(AgentIntentType.UNSUPPORTED, null, null);
 	}

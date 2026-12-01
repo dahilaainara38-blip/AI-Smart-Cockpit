@@ -6,7 +6,12 @@ import { useVehicleStore } from "../stores/vehicle";
 
 const assistantStore = useAssistantStore();
 const vehicleStore = useVehicleStore();
-const { messages, pending, interpreter } = storeToRefs(assistantStore);
+const {
+  messages,
+  pending,
+  interpreter,
+  sessionState,
+} = storeToRefs(assistantStore);
 
 const now = ref(new Date());
 const input = ref("");
@@ -103,6 +108,14 @@ async function submitMessage() {
       </div>
     </div>
 
+    <div
+      v-if="sessionState === 'AWAITING_CONFIRMATION'"
+      class="pending-cue"
+    >
+      <span>WAITING FOR YOU</span>
+      <strong>回复“可以”执行，或回复“不用”取消</strong>
+    </div>
+
     <form class="assistant-input" @submit.prevent="submitMessage">
       <label for="assistant-message">告诉座舱你要做什么</label>
       <div class="input-line">
@@ -121,7 +134,9 @@ async function submitMessage() {
       <span class="interpreter-note">
         {{ interpreter === "DEEPSEEK"
           ? "DEEPSEEK / 模型只负责意图解析，车辆权限与执行仍由后端校验"
-          : "RULE_BASED / 当前为受控规则解释器" }}
+          : interpreter === "CONFIRMATION"
+            ? "CONFIRMATION / 使用上一轮待确认动作，未再次调用模型"
+            : "RULE_BASED / 当前为受控规则解释器" }}
       </span>
     </form>
 
@@ -166,6 +181,35 @@ async function submitMessage() {
 .assistant-input {
   position: relative;
   z-index: 1;
+}
+
+.pending-cue {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgb(222 149 93 / 26%);
+  border-radius: 4px;
+  background: rgb(110 65 38 / 18%);
+}
+
+.pending-cue span,
+.pending-cue strong {
+  font-family: var(--font-data);
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+}
+
+.pending-cue span {
+  color: var(--copper);
+}
+
+.pending-cue strong {
+  color: var(--text-secondary);
+  font-weight: 500;
 }
 
 .stage-kicker,

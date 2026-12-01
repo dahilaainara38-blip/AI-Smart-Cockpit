@@ -8,6 +8,7 @@ public record AssistantTurnResponse(
 		String interpreter,
 		AgentIntent intent,
 		String toolName,
-		CommandExecutionResult command
+		CommandExecutionResult command,
+		String sessionState
 ) {
 }

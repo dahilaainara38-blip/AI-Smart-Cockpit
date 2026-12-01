@@ -39,6 +39,19 @@ class DeepSeekIntentParserTests {
 	}
 
 	@Test
+	void parsesProposedTemperatureRequiringConfirmation() {
+		AgentIntent intent = parser.parse(
+				"{\"action\":\"PROPOSE_CLIMATE_TEMPERATURE\","
+						+ "\"temperature\":null,\"delta\":-1}"
+		);
+
+		assertThat(intent.type()).isEqualTo(
+				AgentIntentType.PROPOSE_CLIMATE_TEMPERATURE
+		);
+		assertThat(intent.relativeDelta()).isEqualTo(-1);
+	}
+
+	@Test
 	void mapsUnknownActionToUnsupported() {
 		AgentIntent intent = parser.parse(
 				"{\"action\":\"OPEN_ALL_DOORS\","

@@ -109,7 +109,8 @@ Response data:
     "relativeDelta": null
   },
   "toolName": "set_climate_temperature",
-  "command": {}
+  "command": {},
+  "sessionState": "AWAITING_CONFIRMATION"
 }
 ```
 
@@ -121,3 +122,9 @@ integration will replace the interpreter behind the same interface.
 When DeepSeek is configured, `interpreter` is returned as `DEEPSEEK`.
 Model failures automatically fall back to the rule-based interpreter, in which
 case the response reports `RULE_BASED`.
+
+An indirect request returns `PROPOSE_CLIMATE_TEMPERATURE` and
+`sessionState=AWAITING_CONFIRMATION` without creating a vehicle command. Send
+the next turn with the same `sessionId` and a message such as `可以` or `不用`.
+Confirmation responses use `interpreter=CONFIRMATION`. Pending actions expire
+after two minutes.

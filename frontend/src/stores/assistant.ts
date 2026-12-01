@@ -7,7 +7,7 @@ export interface AssistantMessage {
   role: "user" | "assistant";
   text: string;
   toolName?: string;
-  interpreter?: "RULE_BASED" | "LLM" | "DEEPSEEK";
+  interpreter?: "RULE_BASED" | "LLM" | "DEEPSEEK" | "CONFIRMATION";
 }
 
 export const useAssistantStore = defineStore("assistant", () => {
@@ -15,7 +15,10 @@ export const useAssistantStore = defineStore("assistant", () => {
   const sessionId = ref<string>();
   const pending = ref(false);
   const error = ref("");
-  const interpreter = ref<"RULE_BASED" | "LLM" | "DEEPSEEK">("RULE_BASED");
+  const interpreter = ref<
+    "RULE_BASED" | "LLM" | "DEEPSEEK" | "CONFIRMATION"
+  >("RULE_BASED");
+  const sessionState = ref<"IDLE" | "AWAITING_CONFIRMATION">("IDLE");
 
   async function send(text: string) {
     const normalized = text.trim();
@@ -38,6 +41,7 @@ export const useAssistantStore = defineStore("assistant", () => {
       });
       sessionId.value = response.sessionId;
       interpreter.value = response.interpreter;
+      sessionState.value = response.sessionState;
       messages.value.push({
         id: crypto.randomUUID(),
         role: "assistant",
@@ -65,6 +69,7 @@ export const useAssistantStore = defineStore("assistant", () => {
     pending,
     error,
     interpreter,
+    sessionState,
     send,
   };
 });
