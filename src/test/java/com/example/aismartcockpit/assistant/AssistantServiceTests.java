@@ -45,6 +45,25 @@ class AssistantServiceTests {
 	}
 
 	@Test
+	void singleSentenceExecutesMultipleVehicleToolsInOrder() {
+		AssistantTurnResponse response = assistantService.handleTurn(
+				"把空调调到24度并打开座椅通风",
+				null,
+				"multi-tool-plan"
+		);
+
+		assertThat(response.intent().actions()).hasSize(2);
+		assertThat(response.commands()).hasSize(2);
+		assertThat(response.commands())
+				.allMatch(command -> command.status() == CommandStatus.SUCCEEDED);
+		assertThat(response.commands().get(0).state().climate().temperature())
+				.isEqualTo(24);
+		assertThat(response.commands().get(1).state().seat().ventilation())
+				.isEqualTo(1);
+		assertThat(response.toolName()).isEqualTo("vehicle_workflow");
+	}
+
+	@Test
 	void unsupportedTextDoesNotCallVehicleTool() {
 		AssistantTurnResponse response = assistantService.handleTurn(
 				"今天天气怎么样",
@@ -73,8 +92,9 @@ class AssistantServiceTests {
 				.get()
 				.satisfies(context -> {
 					assertThat(context.getPendingTool())
-							.isEqualTo("set_climate_temperature");
+							.isEqualTo("vehicle_workflow");
 					assertThat(context.getPendingParametersJson())
+							.contains("\"tool\":\"set_climate_temperature\"")
 							.contains("\"temperature\":25");
 				});
 

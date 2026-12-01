@@ -25,15 +25,19 @@ public class DeepSeekIntentInterpreter implements IntentInterpreter {
 			Return JSON only. Do not use Markdown.
 
 			Allowed output shapes:
-			{"action":"SET_CLIMATE_TEMPERATURE","temperature":24,"delta":null}
-			{"action":"SET_CLIMATE_TEMPERATURE","temperature":null,"delta":-1}
-			{"action":"PROPOSE_CLIMATE_TEMPERATURE","temperature":23,"delta":null}
-			{"action":"PROPOSE_CLIMATE_TEMPERATURE","temperature":null,"delta":-1}
-			{"action":"UNSUPPORTED","temperature":null,"delta":null}
+			{"action":"EXECUTE_VEHICLE_ACTIONS","actions":[{"tool":"set_climate_temperature","parameters":{"temperature":24}}]}
+			{"action":"EXECUTE_VEHICLE_ACTIONS","actions":[{"tool":"set_climate_power","parameters":{"power":true}},{"tool":"set_seat_ventilation","parameters":{"level":1}}]}
+			{"action":"PROPOSE_VEHICLE_ACTIONS","actions":[{"tool":"set_climate_temperature","parameters":{"delta":-1}}]}
+			{"action":"UNSUPPORTED","actions":[]}
 
-			SET means the user explicitly requested a temperature change.
-			PROPOSE means the request is indirect and needs confirmation, such as feeling hot or cold.
-			Use an absolute temperature when given, otherwise use delta.
+			Allowed tools and parameters:
+			set_climate_power: {"power": boolean}
+			set_climate_temperature: {"temperature": integer} or {"delta": integer}
+			set_seat_ventilation: {"level": 0..3}
+
+			EXECUTE means the user explicitly requested the actions.
+			PROPOSE means the request is indirect and needs confirmation.
+			Return at most 5 actions in execution order.
 			Do not answer the user and do not invent vehicle actions.
 			""";
 

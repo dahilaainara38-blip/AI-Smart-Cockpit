@@ -1,16 +1,20 @@
 package com.example.aismartcockpit.assistant.model;
 
+import java.util.List;
+
 public record AgentIntent(
 		AgentIntentType type,
 		Integer targetTemperature,
-		Integer relativeDelta
+		Integer relativeDelta,
+		List<AgentAction> actions
 ) {
 
 	public static AgentIntent absoluteTemperature(int temperature) {
 		return new AgentIntent(
 				AgentIntentType.SET_CLIMATE_TEMPERATURE,
 				temperature,
-				null
+				null,
+				List.of()
 		);
 	}
 
@@ -18,7 +22,8 @@ public record AgentIntent(
 		return new AgentIntent(
 				AgentIntentType.SET_CLIMATE_TEMPERATURE,
 				null,
-				delta
+				delta,
+				List.of()
 		);
 	}
 
@@ -26,7 +31,8 @@ public record AgentIntent(
 		return new AgentIntent(
 				AgentIntentType.PROPOSE_CLIMATE_TEMPERATURE,
 				temperature,
-				null
+				null,
+				List.of()
 		);
 	}
 
@@ -34,11 +40,35 @@ public record AgentIntent(
 		return new AgentIntent(
 				AgentIntentType.PROPOSE_CLIMATE_TEMPERATURE,
 				null,
-				delta
+				delta,
+				List.of()
+		);
+	}
+
+	public static AgentIntent executeActions(List<AgentAction> actions) {
+		return new AgentIntent(
+				AgentIntentType.EXECUTE_VEHICLE_ACTIONS,
+				null,
+				null,
+				List.copyOf(actions)
+		);
+	}
+
+	public static AgentIntent proposeActions(List<AgentAction> actions) {
+		return new AgentIntent(
+				AgentIntentType.PROPOSE_VEHICLE_ACTIONS,
+				null,
+				null,
+				List.copyOf(actions)
 		);
 	}
 
 	public static AgentIntent unsupported() {
-		return new AgentIntent(AgentIntentType.UNSUPPORTED, null, null);
+		return new AgentIntent(
+				AgentIntentType.UNSUPPORTED,
+				null,
+				null,
+				List.of()
+		);
 	}
 }

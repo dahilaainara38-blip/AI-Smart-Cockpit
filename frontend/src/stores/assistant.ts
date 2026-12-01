@@ -8,6 +8,7 @@ export interface AssistantMessage {
   text: string;
   toolName?: string;
   interpreter?: "RULE_BASED" | "LLM" | "DEEPSEEK" | "CONFIRMATION";
+  commandCount?: number;
 }
 
 export const useAssistantStore = defineStore("assistant", () => {
@@ -48,6 +49,7 @@ export const useAssistantStore = defineStore("assistant", () => {
         text: response.reply,
         toolName: response.toolName ?? undefined,
         interpreter: response.interpreter,
+        commandCount: response.commands.length,
       });
       return response;
     } catch (requestError) {

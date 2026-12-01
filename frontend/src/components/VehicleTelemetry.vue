@@ -90,6 +90,14 @@ const batteryDash = computed(() => {
         <strong>{{ vehicle?.doors.locked ? "LOCKED" : "OPEN" }}</strong>
         <span class="metric-footnote">四门状态</span>
       </div>
+
+      <div class="metric">
+        <span class="metric-label">SEAT AIR</span>
+        <strong>
+          {{ vehicle?.seat.ventilation ?? "--" }}<small>LV</small>
+        </strong>
+        <span class="metric-footnote">座椅通风</span>
+      </div>
     </div>
   </section>
 </template>
@@ -216,8 +224,8 @@ h1 {
 
 .telemetry-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px 18px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
 }

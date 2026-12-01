@@ -98,4 +98,30 @@ class VehicleControlServiceTests {
 				.isInstanceOf(BusinessException.class)
 				.hasMessageContaining("between 16 and 30");
 	}
+
+	@Test
+	void supportsClimatePowerAndSeatVentilationCommands() throws Exception {
+		CommandExecutionResult power = vehicleControlService.executeCommand(
+				"CAR-001",
+				new CreateVehicleCommandRequest(
+						CommandType.SET_CLIMATE_POWER,
+						objectMapper.readTree("{\"power\":false}")
+				),
+				"test-user",
+				"power-command"
+		);
+		CommandExecutionResult seat = vehicleControlService.executeCommand(
+				"CAR-001",
+				new CreateVehicleCommandRequest(
+						CommandType.SET_SEAT_VENTILATION,
+						objectMapper.readTree("{\"level\":3}")
+				),
+				"test-user",
+				"seat-command"
+		);
+
+		assertThat(power.status()).isEqualTo(CommandStatus.SUCCEEDED);
+		assertThat(power.state().climate().power()).isFalse();
+		assertThat(seat.state().seat().ventilation()).isEqualTo(3);
+	}
 }

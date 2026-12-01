@@ -60,4 +60,31 @@ class DeepSeekIntentParserTests {
 
 		assertThat(intent.type()).isEqualTo(AgentIntentType.UNSUPPORTED);
 	}
+
+	@Test
+	void parsesOrderedVehicleActionPlan() {
+		AgentIntent intent = parser.parse("""
+				{
+				  "action":"EXECUTE_VEHICLE_ACTIONS",
+				  "actions":[
+				    {
+				      "tool":"set_climate_temperature",
+				      "parameters":{"temperature":24}
+				    },
+				    {
+				      "tool":"set_seat_ventilation",
+				      "parameters":{"level":1}
+				    }
+				  ]
+				}
+				""");
+
+		assertThat(intent.type()).isEqualTo(
+				AgentIntentType.EXECUTE_VEHICLE_ACTIONS
+		);
+		assertThat(intent.actions()).extracting("tool").containsExactly(
+				"set_climate_temperature",
+				"set_seat_ventilation"
+		);
+	}
 }

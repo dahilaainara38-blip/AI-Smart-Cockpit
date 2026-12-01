@@ -2,6 +2,8 @@ package com.example.aismartcockpit.assistant.model;
 
 import com.example.aismartcockpit.command.model.CommandExecutionResult;
 
+import java.util.List;
+
 public record AssistantTurnResponse(
 		String sessionId,
 		String reply,
@@ -9,6 +11,7 @@ public record AssistantTurnResponse(
 		AgentIntent intent,
 		String toolName,
 		CommandExecutionResult command,
+		List<CommandExecutionResult> commands,
 		String sessionState
 ) {
 }

@@ -28,4 +28,35 @@ public record VehicleState(
 				doors
 		);
 	}
+
+	public VehicleState withClimatePower(boolean power) {
+		return new VehicleState(
+				vehicleId,
+				online,
+				powerState,
+				parkingState,
+				batteryLevel,
+				new ClimateState(
+						power,
+						climate.temperature(),
+						climate.fanLevel(),
+						climate.mode()
+				),
+				seat,
+				doors
+		);
+	}
+
+	public VehicleState withSeatVentilation(int level) {
+		return new VehicleState(
+				vehicleId,
+				online,
+				powerState,
+				parkingState,
+				batteryLevel,
+				climate,
+				new SeatState(level, seat.heating()),
+				doors
+		);
+	}
 }

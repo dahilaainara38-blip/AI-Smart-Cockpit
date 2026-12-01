@@ -130,16 +130,32 @@ public class VehicleControlService {
 		}
 	}
 
-	private void validateCommand(CreateVehicleCommandRequest request) {
-		if (request.commandType() != CommandType.SET_CLIMATE_TEMPERATURE) {
+	public void validateCommand(CreateVehicleCommandRequest request) {
+		switch (request.commandType()) {
+			case SET_CLIMATE_POWER -> validateClimatePower(request.parameters());
+			case SET_CLIMATE_TEMPERATURE -> validateClimateTemperature(
+					request.parameters()
+			);
+			case SET_SEAT_VENTILATION -> validateSeatVentilation(
+					request.parameters()
+			);
+			default -> throw unsupportedCommand(request.commandType());
+		}
+	}
+
+	private void validateClimatePower(JsonNode parameters) {
+		JsonNode power = parameters.get("power");
+		if (power == null || !power.isBoolean()) {
 			throw new BusinessException(
-					"UNSUPPORTED_COMMAND",
-					"unsupported command: " + request.commandType(),
+					"INVALID_CLIMATE_POWER",
+					"parameters.power must be a boolean",
 					HttpStatus.BAD_REQUEST
 			);
 		}
+	}
 
-		JsonNode temperature = request.parameters().get("temperature");
+	private void validateClimateTemperature(JsonNode parameters) {
+		JsonNode temperature = parameters.get("temperature");
 		if (temperature == null || !temperature.isIntegralNumber()) {
 			throw new BusinessException(
 					"INVALID_TEMPERATURE",
@@ -157,6 +173,33 @@ public class VehicleControlService {
 					HttpStatus.BAD_REQUEST
 			);
 		}
+	}
+
+	private void validateSeatVentilation(JsonNode parameters) {
+		JsonNode level = parameters.get("level");
+		if (level == null || !level.isIntegralNumber()) {
+			throw new BusinessException(
+					"INVALID_SEAT_VENTILATION",
+					"parameters.level must be an integer",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+		int value = level.asInt();
+		if (value < 0 || value > 3) {
+			throw new BusinessException(
+					"INVALID_SEAT_VENTILATION",
+					"seat ventilation level must be between 0 and 3",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+	}
+
+	private BusinessException unsupportedCommand(CommandType commandType) {
+		return new BusinessException(
+				"UNSUPPORTED_COMMAND",
+				"unsupported command: " + commandType,
+				HttpStatus.BAD_REQUEST
+		);
 	}
 
 	private CommandExecutionResult toResult(VehicleCommandEntity command) {

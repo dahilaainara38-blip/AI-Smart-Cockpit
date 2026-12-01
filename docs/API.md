@@ -104,12 +104,21 @@ Response data:
   "reply": "空调已设置为24摄氏度。",
   "interpreter": "RULE_BASED",
   "intent": {
-    "type": "SET_CLIMATE_TEMPERATURE",
-    "targetTemperature": 24,
-    "relativeDelta": null
+    "type": "EXECUTE_VEHICLE_ACTIONS",
+    "targetTemperature": null,
+    "relativeDelta": null,
+    "actions": [
+      {
+        "tool": "set_climate_temperature",
+        "parameters": {
+          "temperature": 24
+        }
+      }
+    ]
   },
   "toolName": "set_climate_temperature",
   "command": {},
+  "commands": [],
   "sessionState": "AWAITING_CONFIRMATION"
 }
 ```
@@ -128,3 +137,41 @@ An indirect request returns `PROPOSE_CLIMATE_TEMPERATURE` and
 the next turn with the same `sessionId` and a message such as `可以` or `不用`.
 Confirmation responses use `interpreter=CONFIRMATION`. Pending actions expire
 after two minutes.
+
+Multi-action requests return ordered actions and an independent command result
+for each device operation:
+
+```json
+{
+  "intent": {
+    "type": "EXECUTE_VEHICLE_ACTIONS",
+    "actions": [
+      {
+        "tool": "set_climate_temperature",
+        "parameters": {
+          "temperature": 24
+        }
+      },
+      {
+        "tool": "set_seat_ventilation",
+        "parameters": {
+          "level": 1
+        }
+      }
+    ]
+  },
+  "toolName": "vehicle_workflow",
+  "commands": [
+    {
+      "commandId": "CMD-...",
+      "commandType": "SET_CLIMATE_TEMPERATURE",
+      "status": "SUCCEEDED"
+    },
+    {
+      "commandId": "CMD-...",
+      "commandType": "SET_SEAT_VENTILATION",
+      "status": "SUCCEEDED"
+    }
+  ]
+}
+```

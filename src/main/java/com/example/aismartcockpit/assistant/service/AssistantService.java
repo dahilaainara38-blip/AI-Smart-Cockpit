@@ -5,6 +5,7 @@ import com.example.aismartcockpit.assistant.entity.AssistantSessionContextEntity
 import com.example.aismartcockpit.assistant.entity.AssistantSessionEntity;
 import com.example.aismartcockpit.assistant.interpreter.ConfirmationInterpreter;
 import com.example.aismartcockpit.assistant.interpreter.IntentInterpreter;
+import com.example.aismartcockpit.assistant.model.AgentAction;
 import com.example.aismartcockpit.assistant.model.AgentIntent;
 import com.example.aismartcockpit.assistant.model.AgentIntentType;
 import com.example.aismartcockpit.assistant.model.AssistantSessionResponse;
@@ -16,10 +17,9 @@ import com.example.aismartcockpit.assistant.model.InterpretationResult;
 import com.example.aismartcockpit.assistant.repository.AssistantMessageRepository;
 import com.example.aismartcockpit.assistant.repository.AssistantSessionContextRepository;
 import com.example.aismartcockpit.assistant.repository.AssistantSessionRepository;
+import com.example.aismartcockpit.assistant.tool.VehicleToolRegistry;
 import com.example.aismartcockpit.command.model.CommandExecutionResult;
 import com.example.aismartcockpit.command.model.CommandStatus;
-import com.example.aismartcockpit.command.model.CommandType;
-import com.example.aismartcockpit.command.model.CreateVehicleCommandRequest;
 import com.example.aismartcockpit.common.error.BusinessException;
 import com.example.aismartcockpit.vehicle.service.VehicleControlService;
 import org.springframework.http.HttpStatus;
@@ -41,11 +41,14 @@ public class AssistantService {
 	private static final String DEMO_USER = "demo-user";
 	private static final String VEHICLE_ID = "CAR-001";
 	private static final String CLIMATE_TOOL = "set_climate_temperature";
+	private static final String WORKFLOW_TOOL = "vehicle_workflow";
+	private static final int MAX_ACTIONS = 5;
 	private static final Duration PENDING_TTL = Duration.ofMinutes(2);
 
 	private final IntentInterpreter intentInterpreter;
 	private final ConfirmationInterpreter confirmationInterpreter;
 	private final VehicleControlService vehicleControlService;
+	private final VehicleToolRegistry toolRegistry;
 	private final AssistantSessionRepository sessionRepository;
 	private final AssistantSessionContextRepository contextRepository;
 	private final AssistantMessageRepository messageRepository;
@@ -55,6 +58,7 @@ public class AssistantService {
 			IntentInterpreter intentInterpreter,
 			ConfirmationInterpreter confirmationInterpreter,
 			VehicleControlService vehicleControlService,
+			VehicleToolRegistry toolRegistry,
 			AssistantSessionRepository sessionRepository,
 			AssistantSessionContextRepository contextRepository,
 			AssistantMessageRepository messageRepository,
@@ -63,6 +67,7 @@ public class AssistantService {
 		this.intentInterpreter = intentInterpreter;
 		this.confirmationInterpreter = confirmationInterpreter;
 		this.vehicleControlService = vehicleControlService;
+		this.toolRegistry = toolRegistry;
 		this.sessionRepository = sessionRepository;
 		this.contextRepository = contextRepository;
 		this.messageRepository = messageRepository;
@@ -93,13 +98,7 @@ public class AssistantService {
 	) {
 		AssistantSessionEntity session = findOrCreateSession(sessionId);
 		AssistantSessionContextEntity context = findContextForUpdate(session.getId());
-		LocalDateTime now = LocalDateTime.now();
-		boolean pendingExpired = context.hasPendingAction()
-				&& context.pendingExpired(now);
-		if (pendingExpired) {
-			context.clearPending();
-			contextRepository.saveAndFlush(context);
-		}
+		boolean pendingExpired = prepareContext(context);
 
 		List<ConversationTurn> recentMessages = recentConversation(session.getId());
 		messageRepository.saveAndFlush(new AssistantMessageEntity(
@@ -132,87 +131,175 @@ public class AssistantService {
 		}
 
 		int currentTemperature = currentTemperature();
-		InterpretationContext interpretationContext = new InterpretationContext(
-				message,
-				currentTemperature,
-				recentMessages,
-				context.getPendingTool(),
-				readPendingParameters(context.getPendingParametersJson())
-		);
 		InterpretationResult interpretation = intentInterpreter.interpret(
-				interpretationContext
+				new InterpretationContext(
+						message,
+						currentTemperature,
+						recentMessages,
+						context.getPendingTool(),
+						readPendingParameters(context.getPendingParametersJson())
+				)
 		);
 		AgentIntent intent = interpretation.intent();
 
-		if (intent.type() == AgentIntentType.SET_CLIMATE_TEMPERATURE) {
-			int targetTemperature = resolveTemperature(intent, currentTemperature);
-			if (!validTemperature(targetTemperature)) {
-				return finishTurn(
-						session,
-						context,
-						temperatureRangeReply(),
-						interpretation.source(),
-						intent,
-						null,
-						null
-				);
-			}
-			context.clearPending();
-			CommandExecutionResult command = executeClimateCommand(
-					targetTemperature,
-					idempotencyKey
-			);
-			context.recordCommand(command.commandId());
-			contextRepository.saveAndFlush(context);
-			return finishTurn(
+		if (intent.type() == AgentIntentType.EXECUTE_VEHICLE_ACTIONS) {
+			return executePlan(
 					session,
 					context,
-					buildReply(command, targetTemperature),
+					intent.actions(),
+					currentTemperature,
 					interpretation.source(),
 					intent,
-					CLIMATE_TOOL,
-					command
+					idempotencyKey
+			);
+		}
+
+		if (intent.type() == AgentIntentType.PROPOSE_VEHICLE_ACTIONS) {
+			return proposePlan(
+					session,
+					context,
+					intent.actions(),
+					currentTemperature,
+					interpretation.source(),
+					intent
+			);
+		}
+
+		if (intent.type() == AgentIntentType.SET_CLIMATE_TEMPERATURE) {
+			int targetTemperature = resolveTemperature(intent, currentTemperature);
+			return executePlan(
+					session,
+					context,
+					List.of(climateTemperatureAction(targetTemperature)),
+					currentTemperature,
+					interpretation.source(),
+					intent,
+					idempotencyKey
 			);
 		}
 
 		if (intent.type() == AgentIntentType.PROPOSE_CLIMATE_TEMPERATURE) {
 			int targetTemperature = resolveTemperature(intent, currentTemperature);
-			if (!validTemperature(targetTemperature)) {
-				return finishTurn(
-						session,
-						context,
-						temperatureRangeReply(),
-						interpretation.source(),
-						intent,
-						null,
-						null
-				);
-			}
-			context.awaitConfirmation(
-					CLIMATE_TOOL,
-					writePendingParameters(targetTemperature),
-					LocalDateTime.now().plus(PENDING_TTL)
-			);
-			contextRepository.saveAndFlush(context);
-			return finishTurn(
+			return proposePlan(
 					session,
 					context,
-					"要帮您把空调设置为" + targetTemperature + "摄氏度吗？",
+					List.of(climateTemperatureAction(targetTemperature)),
+					currentTemperature,
 					interpretation.source(),
-					intent,
-					null,
-					null
+					intent
 			);
 		}
 
 		return finishTurn(
 				session,
 				context,
-				"目前可以控制空调温度，例如“把空调调到24度”。",
+				"目前可以控制空调温度、空调开关和座椅通风，例如“把空调调到24度并打开座椅通风”。",
 				interpretation.source(),
 				intent,
 				null,
-				null
+				null,
+				List.of()
+		);
+	}
+
+	private AssistantTurnResponse executePlan(
+			AssistantSessionEntity session,
+			AssistantSessionContextEntity context,
+			List<AgentAction> requestedActions,
+			int currentTemperature,
+			String source,
+			AgentIntent intent,
+			String idempotencyKey
+	) {
+		List<AgentAction> actions;
+		try {
+			actions = resolveAndValidateActions(requestedActions, currentTemperature);
+		}
+		catch (BusinessException exception) {
+			return finishTurn(
+					session,
+					context,
+					exception.getMessage(),
+					source,
+					intent,
+					null,
+					null,
+					List.of()
+			);
+		}
+
+		context.clearPending();
+		List<CommandExecutionResult> commands = new ArrayList<>();
+		for (int index = 0; index < actions.size(); index++) {
+			AgentAction action = actions.get(index);
+			CommandExecutionResult command = toolRegistry.execute(
+					VEHICLE_ID,
+					action,
+					DEMO_USER,
+					assistantIdempotencyKey(idempotencyKey) + "-" + index
+			);
+			commands.add(command);
+		}
+
+		CommandExecutionResult lastCommand = commands.get(commands.size() - 1);
+		context.recordCommand(lastCommand.commandId());
+		contextRepository.saveAndFlush(context);
+		String toolName = actions.size() == 1
+				? actions.get(0).tool()
+				: WORKFLOW_TOOL;
+
+		return finishTurn(
+				session,
+				context,
+				buildPlanReply(actions, commands),
+				source,
+				intent,
+				toolName,
+				lastCommand,
+				commands
+		);
+	}
+
+	private AssistantTurnResponse proposePlan(
+			AssistantSessionEntity session,
+			AssistantSessionContextEntity context,
+			List<AgentAction> requestedActions,
+			int currentTemperature,
+			String source,
+			AgentIntent intent
+	) {
+		List<AgentAction> actions;
+		try {
+			actions = resolveAndValidateActions(requestedActions, currentTemperature);
+		}
+		catch (BusinessException exception) {
+			return finishTurn(
+					session,
+					context,
+					exception.getMessage(),
+					source,
+					intent,
+					null,
+					null,
+					List.of()
+			);
+		}
+
+		context.awaitConfirmation(
+				WORKFLOW_TOOL,
+				writePendingActions(actions),
+				LocalDateTime.now().plus(PENDING_TTL)
+		);
+		contextRepository.saveAndFlush(context);
+		return finishTurn(
+				session,
+				context,
+				buildConfirmationQuestion(actions),
+				source,
+				intent,
+				null,
+				null,
+				List.of()
 		);
 	}
 
@@ -225,7 +312,7 @@ public class AssistantService {
 	) {
 		if (!context.hasPendingAction()) {
 			String reply = pendingExpired
-					? "刚才的空调操作已经过期，请重新告诉我。"
+					? "刚才的车辆操作已经过期，请重新告诉我。"
 					: confirmed
 							? "当前没有等待确认的车辆操作。"
 							: "当前没有待取消的车辆操作。";
@@ -236,7 +323,8 @@ public class AssistantService {
 					"CONFIRMATION",
 					AgentIntent.unsupported(),
 					null,
-					null
+					null,
+					List.of()
 			);
 		}
 
@@ -246,47 +334,84 @@ public class AssistantService {
 			return finishTurn(
 					session,
 					context,
-					"已取消待确认的空调操作。",
+					"已取消待确认的车辆操作。",
 					"CONFIRMATION",
 					AgentIntent.unsupported(),
 					null,
-					null
+					null,
+					List.of()
 			);
 		}
 
-		if (!CLIMATE_TOOL.equals(context.getPendingTool())) {
+		List<AgentAction> actions = readPendingActions(context);
+		if (actions.isEmpty()) {
 			context.clearPending();
 			contextRepository.saveAndFlush(context);
 			return finishTurn(
 					session,
 					context,
-					"待确认操作不受支持，已取消。",
+					"待确认操作无效，已取消。",
 					"CONFIRMATION",
 					AgentIntent.unsupported(),
 					null,
-					null
+					null,
+					List.of()
 			);
 		}
 
-		int targetTemperature = readPendingParameters(
-				context.getPendingParametersJson()
-		).path("temperature").asInt();
-		AgentIntent intent = AgentIntent.absoluteTemperature(targetTemperature);
-		context.clearPending();
-		CommandExecutionResult command = executeClimateCommand(
-				targetTemperature,
-				idempotencyKey
-		);
-		context.recordCommand(command.commandId());
-		contextRepository.saveAndFlush(context);
-		return finishTurn(
+		return executePlan(
 				session,
 				context,
-				buildReply(command, targetTemperature),
+				actions,
+				currentTemperature(),
 				"CONFIRMATION",
-				intent,
+				AgentIntent.executeActions(actions),
+				idempotencyKey
+		);
+	}
+
+	private List<AgentAction> resolveAndValidateActions(
+			List<AgentAction> requestedActions,
+			int currentTemperature
+	) {
+		if (requestedActions.isEmpty()) {
+			throw new BusinessException(
+					"EMPTY_ACTION_PLAN",
+					"vehicle action plan is empty",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+		if (requestedActions.size() > MAX_ACTIONS) {
+			throw new BusinessException(
+					"TOO_MANY_ACTIONS",
+					"at most " + MAX_ACTIONS + " actions are allowed per turn",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+
+		List<AgentAction> resolved = requestedActions.stream()
+				.map(action -> resolveAction(action, currentTemperature))
+				.toList();
+		resolved.forEach(toolRegistry::validate);
+		return resolved;
+	}
+
+	private AgentAction resolveAction(AgentAction action, int currentTemperature) {
+		if (!CLIMATE_TOOL.equals(action.tool())) {
+			return action;
+		}
+		JsonNode parameters = action.parameters();
+		JsonNode delta = parameters.get("delta");
+		if (delta == null || !delta.isIntegralNumber()) {
+			return action;
+		}
+		return climateTemperatureAction(currentTemperature + delta.asInt());
+	}
+
+	private AgentAction climateTemperatureAction(int temperature) {
+		return new AgentAction(
 				CLIMATE_TOOL,
-				command
+				objectMapper.createObjectNode().put("temperature", temperature)
 		);
 	}
 
@@ -297,7 +422,8 @@ public class AssistantService {
 			String source,
 			AgentIntent intent,
 			String toolName,
-			CommandExecutionResult command
+			CommandExecutionResult command,
+			List<CommandExecutionResult> commands
 	) {
 		messageRepository.saveAndFlush(new AssistantMessageEntity(
 				session.getId(),
@@ -314,8 +440,19 @@ public class AssistantService {
 				intent,
 				toolName,
 				command,
+				commands,
 				context.getState().name()
 		);
+	}
+
+	private boolean prepareContext(AssistantSessionContextEntity context) {
+		boolean pendingExpired = context.hasPendingAction()
+				&& context.pendingExpired(LocalDateTime.now());
+		if (pendingExpired) {
+			context.clearPending();
+			contextRepository.saveAndFlush(context);
+		}
+		return pendingExpired;
 	}
 
 	private AssistantSessionEntity findOrCreateSession(String sessionId) {
@@ -356,6 +493,28 @@ public class AssistantService {
 				.toList();
 	}
 
+	private List<AgentAction> readPendingActions(
+			AssistantSessionContextEntity context
+	) {
+		JsonNode parameters = readPendingParameters(context.getPendingParametersJson());
+		if (WORKFLOW_TOOL.equals(context.getPendingTool())
+				&& parameters.isArray()) {
+			List<AgentAction> actions = new ArrayList<>();
+			for (int index = 0; index < parameters.size(); index++) {
+				JsonNode node = parameters.get(index);
+				actions.add(new AgentAction(
+						node.path("tool").asString(""),
+						node.get("parameters")
+				));
+			}
+			return actions;
+		}
+		if (CLIMATE_TOOL.equals(context.getPendingTool())) {
+			return List.of(new AgentAction(CLIMATE_TOOL, parameters));
+		}
+		return List.of();
+	}
+
 	private int currentTemperature() {
 		return vehicleControlService.getStatus(VEHICLE_ID)
 				.state()
@@ -370,40 +529,52 @@ public class AssistantService {
 		return currentTemperature + intent.relativeDelta();
 	}
 
-	private boolean validTemperature(int temperature) {
-		return temperature >= 16 && temperature <= 30;
-	}
-
-	private CommandExecutionResult executeClimateCommand(
-			int temperature,
-			String idempotencyKey
-	) {
-		CreateVehicleCommandRequest request = new CreateVehicleCommandRequest(
-				CommandType.SET_CLIMATE_TEMPERATURE,
-				objectMapper.createObjectNode().put("temperature", temperature)
-		);
-		return vehicleControlService.executeCommand(
-				VEHICLE_ID,
-				request,
-				DEMO_USER,
-				assistantIdempotencyKey(idempotencyKey)
-		);
-	}
-
 	private JsonNode readPendingParameters(String parametersJson) {
 		return parametersJson == null
 				? objectMapper.createObjectNode()
 				: objectMapper.readTree(parametersJson);
 	}
 
-	private String writePendingParameters(int temperature) {
-		return objectMapper.createObjectNode()
-				.put("temperature", temperature)
-				.toString();
+	private String writePendingActions(List<AgentAction> actions) {
+		return objectMapper.writeValueAsString(actions);
 	}
 
-	private String temperatureRangeReply() {
-		return "空调温度必须在16到30摄氏度之间。";
+	private String buildPlanReply(
+			List<AgentAction> actions,
+			List<CommandExecutionResult> commands
+	) {
+		long failed = commands.stream()
+				.filter(command -> command.status() != CommandStatus.SUCCEEDED)
+				.count();
+		if (failed == 0 && actions.size() == 1) {
+			return describeAction(actions.get(0), true);
+		}
+		if (failed == 0) {
+			return "已完成" + commands.size() + "项车辆操作。";
+		}
+		return "已执行" + commands.size() + "项车辆操作，其中"
+				+ failed + "项失败。";
+	}
+
+	private String buildConfirmationQuestion(List<AgentAction> actions) {
+		if (actions.size() == 1) {
+			return "要帮您" + describeAction(actions.get(0), false) + "吗？";
+		}
+		return "要帮您执行" + actions.size() + "项车辆操作吗？";
+	}
+
+	private String describeAction(AgentAction action, boolean completed) {
+		JsonNode parameters = action.parameters();
+		String prefix = completed ? "已" : "";
+		return switch (action.tool()) {
+			case CLIMATE_TOOL -> "把空调设置为"
+					+ parameters.path("temperature").asInt() + "摄氏度";
+			case "set_climate_power" -> prefix + "把空调"
+					+ (parameters.path("power").asBoolean() ? "打开" : "关闭");
+			case "set_seat_ventilation" -> prefix + "把座椅通风设置为"
+					+ parameters.path("level").asInt() + "档";
+			default -> prefix + "完成车辆操作";
+		};
 	}
 
 	private String assistantIdempotencyKey(String idempotencyKey) {
@@ -411,12 +582,5 @@ public class AssistantService {
 			return "assistant-" + idempotencyKey;
 		}
 		return "assistant-" + UUID.randomUUID();
-	}
-
-	private String buildReply(CommandExecutionResult command, int targetTemperature) {
-		if (command.status() == CommandStatus.SUCCEEDED) {
-			return "空调已设置为" + targetTemperature + "摄氏度。";
-		}
-		return "空调控制未完成：" + command.message();
 	}
 }

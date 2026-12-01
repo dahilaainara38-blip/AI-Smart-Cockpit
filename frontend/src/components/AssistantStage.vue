@@ -81,7 +81,10 @@ async function submitMessage() {
         </span>
         <p>{{ message.text }}</p>
         <span v-if="message.toolName" class="tool-call">
-          {{ message.interpreter }} · TOOL / {{ message.toolName }}
+          {{ message.interpreter }} ·
+          {{ message.commandCount && message.commandCount > 1
+            ? `WORKFLOW / ${message.commandCount} COMMANDS`
+            : `TOOL / ${message.toolName}` }}
         </span>
       </article>
       <div v-if="pending" class="thinking">

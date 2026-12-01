@@ -62,10 +62,21 @@ export interface CommandExecutionResult {
   completedAt: string | null;
 }
 
+export interface AgentAction {
+  tool: string;
+  parameters: Record<string, unknown>;
+}
+
 export interface AgentIntent {
-  type: "SET_CLIMATE_TEMPERATURE" | "UNSUPPORTED";
+  type:
+    | "SET_CLIMATE_TEMPERATURE"
+    | "PROPOSE_CLIMATE_TEMPERATURE"
+    | "EXECUTE_VEHICLE_ACTIONS"
+    | "PROPOSE_VEHICLE_ACTIONS"
+    | "UNSUPPORTED";
   targetTemperature: number | null;
   relativeDelta: number | null;
+  actions: AgentAction[];
 }
 
 export interface AssistantTurnResponse {
@@ -75,5 +86,6 @@ export interface AssistantTurnResponse {
   intent: AgentIntent;
   toolName: string | null;
   command: CommandExecutionResult | null;
+  commands: CommandExecutionResult[];
   sessionState: "IDLE" | "AWAITING_CONFIRMATION";
 }

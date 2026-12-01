@@ -35,13 +35,6 @@ public class SimulatedVehicleAdapter implements VehicleDeviceAdapter {
 
 	@Override
 	public DeviceResult executeCommand(String vehicleId, DeviceCommand command) {
-		if (!"SET_CLIMATE_TEMPERATURE".equals(command.commandType())) {
-			return DeviceResult.failure(
-					"UNSUPPORTED_COMMAND",
-					"unsupported command: " + command.commandType()
-			);
-		}
-
 		VehicleStateSnapshotEntity snapshot = stateRepository.findForUpdate(vehicleId)
 				.orElseThrow(() -> new IllegalStateException(
 						"vehicle state does not exist: " + vehicleId
@@ -52,12 +45,28 @@ public class SimulatedVehicleAdapter implements VehicleDeviceAdapter {
 			return DeviceResult.failure("VEHICLE_OFFLINE", "vehicle is offline");
 		}
 
-		int temperature = command.parameters().path("temperature").asInt();
-		VehicleState updatedState = currentState.withClimateTemperature(temperature);
+		VehicleState updatedState = applyCommand(currentState, command);
 		snapshot.updateState(writeState(updatedState));
 		stateRepository.saveAndFlush(snapshot);
 
 		return DeviceResult.success(updatedState, snapshot.getStateVersion());
+	}
+
+	private VehicleState applyCommand(VehicleState state, DeviceCommand command) {
+		return switch (command.commandType()) {
+			case "SET_CLIMATE_POWER" -> state.withClimatePower(
+					command.parameters().path("power").asBoolean()
+			);
+			case "SET_CLIMATE_TEMPERATURE" -> state.withClimateTemperature(
+					command.parameters().path("temperature").asInt()
+			);
+			case "SET_SEAT_VENTILATION" -> state.withSeatVentilation(
+					command.parameters().path("level").asInt()
+			);
+			default -> throw new IllegalStateException(
+					"unsupported command: " + command.commandType()
+			);
+		};
 	}
 
 	private DeviceResult toResult(VehicleStateSnapshotEntity snapshot) {

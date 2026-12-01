@@ -1,0 +1,168 @@
+# Agent 架构与工作流设计
+
+## 1. 文档状态
+
+| 项目 | 内容 |
+|---|---|
+| 状态 | 首批工作流已实现，Spring AI 自动 Tool Calling 尚未启用 |
+| 当前模式 | 单 Agent + 结构化动作 + Java Workflow |
+| 后续模式 | 按需接入 Spring AI ToolCallingAdvisor |
+
+## 2. 核心决策
+
+项目采用单 Agent，不使用多 Agent。
+
+```text
+模型负责理解、选择动作和组织回复
+Java Workflow 负责权限、顺序、上限和异常处理
+VehicleControlService 负责车辆状态与设备执行
+```
+
+Agent 可以提出行动计划，但不能决定用户身份、车辆权限和最终执行结果。
+
+## 3. 请求路由
+
+```text
+用户输入
+  ↓
+Request Router
+  ├── 触屏按钮 → Direct Vehicle Control，不调用模型
+  └── 自然语言 → Single Agent
+                       ↓
+                AgentDecision / TaskPlan
+                       ↓
+                    Java Workflow
+                       ↓
+                  Vehicle Tools
+                       ↓
+              VehicleControlService
+```
+
+## 4. 三类任务
+
+| 请求 | 执行模式 |
+|---|---|
+| 把空调调到24度 | 单工具结构化动作 |
+| 我有点热 | 模型提出动作，等待用户确认 |
+| 调到24度并打开座椅通风 | 有序动作计划 + Java Workflow |
+
+## 5. 工具规则
+
+首批工具：
+
+```text
+set_climate_power
+set_climate_temperature
+set_seat_ventilation
+```
+
+工具的职责只有参数转换和调用 `VehicleControlService`。工具不能直接修改数据库，
+不能生成 SQL，不能接受模型传入的用户身份或车辆权限。
+
+每个工具必须：
+
+- 在白名单中注册。
+- 校验必填参数和值范围。
+- 使用服务端确认的 `vehicleId`。
+- 形成独立 `commandId`。
+- 返回设备实际执行结果。
+
+## 6. 工作流约束
+
+- 单轮最多执行 5 个动作。
+- 动作按模型给出的顺序串行执行。
+- 正式执行前先校验所有动作参数。
+- 每个动作生成独立 `commandId`。
+- 单个动作失败不回滚已经成功的动作。
+- 最终回复明确区分全部成功、部分成功和失败。
+- 模型不能自行声称设备执行成功。
+- 不明确或敏感操作先询问用户。
+- 超过步数、超时或参数非法时停止执行。
+
+## 7. 工具确认
+
+当前 V1 使用数据库中的 `AWAITING_CONFIRMATION` 作为权威确认状态：
+
+- 两分钟过期。
+- “可以/不用”确定性识别。
+- 数据库行锁防止重复确认。
+
+将来接入 Spring AI 工具确认时，不能同时维护两套权威确认状态。框架负责暂停
+工具循环，MySQL 继续保存确认记录和审计证据。
+
+## 8. Spring AI Tool Calling 边界
+
+Spring AI 2.1 的 `ToolCallingAdvisor` 会递归执行模型请求的工具，直到没有新的
+工具调用；`requiresConfirmation` 可以在任何工具执行前暂停整个回复。
+
+参考：
+
+- [Tool Calling](https://docs.spring.io/spring-ai/reference/api/tools.html)
+- [ToolCallingAdvisor](https://docs.spring.io/spring-ai/reference/2.1-SNAPSHOT/tools/tool-calling-advisor.html)
+- [Tool Call Confirmation](https://docs.spring.io/spring-ai/reference/api/tools/tool-call-confirmation.html)
+
+当前 V1 暂不让 `ToolCallingAdvisor` 自动执行车辆工具，而是让模型输出结构化动作，
+由 Java Workflow 执行。原因：
+
+- 执行路径更容易预校验和测试。
+- 任务进度和部分成功更容易展示。
+- 当前工具数量较少，不需要动态发现工具。
+- 避免与现有数据库确认状态重复。
+
+当需要“先查询状态，再根据结果动态选择工具”时，再启用自动 Tool Calling。
+
+当前已实现：
+
+- 最多 5 个有序动作。
+- 空调温度、空调开关和座椅通风三个白名单工具。
+- 所有动作执行前统一参数校验。
+- 每个动作独立 `commandId`。
+- 前端显示 `WORKFLOW / N COMMANDS`。
+- 旧单工具解释路径保持兼容。
+
+如启用，需要显式收紧限制：
+
+```properties
+spring.ai.tools.limits.max-total-tool-calls=5
+spring.ai.tools.limits.max-calls-per-tool-default=2
+spring.ai.tools.limits.on-limit-exceeded=RETURN_ERROR_RESPONSE
+```
+
+## 9. 上下文
+
+Agent 每轮最多查看：
+
+- 当前用户明确指令。
+- 当前车辆实时状态。
+- 当前会话待确认动作。
+- 最近 8 条会话消息。
+- 与当前任务相关的已确认偏好。
+
+长期记忆不能覆盖本轮明确指令。
+
+## 10. 可观测性
+
+每个任务至少记录：
+
+```text
+taskId
+actionIndex
+toolName
+parameters
+commandId
+status
+failureReason
+duration
+```
+
+前端按照动作顺序显示工具执行进度。
+
+## 11. 当前阶段验收
+
+- 一条自然语言指令可以触发多个白名单工具。
+- 每个动作有独立 `commandId`。
+- 参数在执行前统一校验。
+- 任一动作失败不会伪造全部成功。
+- UI 显示执行过的工具和最终真实车辆状态。
+- 单轮动作数量不能超过上限。
+- 用户身份和车辆权限不来自模型输出。
