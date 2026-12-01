@@ -260,10 +260,13 @@ function readError(error: unknown, fallback: string): string {
     "response" in error
   ) {
     const response = (error as {
-      response?: { data?: { message?: string } };
+      response?: { data?: { message?: string; detail?: string } };
     }).response;
     if (response?.data?.message) {
       return response.data.message;
+    }
+    if (response?.data?.detail) {
+      return response.data.detail;
     }
   }
   return fallback;
