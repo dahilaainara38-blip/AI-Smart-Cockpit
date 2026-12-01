@@ -235,6 +235,7 @@ LLM_MODEL=deepseek-flash
 ## 开发文档
 
 - [API.md](docs/API.md)：接口、请求字段与响应示例。
+- [Memory-Service设计方案.md](docs/Memory-Service设计方案.md)：长期记忆、上下文优先级和分阶段升级计划。
 - [技术细节.md](技术细节.md)：当前架构、分层职责和完整执行链路。
 - [问题与决策记录.md](问题与决策记录.md)：已知问题、技术决策、解决标准和验证证据。
 
