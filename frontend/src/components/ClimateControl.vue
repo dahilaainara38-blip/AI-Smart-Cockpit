@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useVehicleStore } from "../stores/vehicle";
+import CabinControls from "./CabinControls.vue";
 
 const MIN_TEMPERATURE = 16;
 const MAX_TEMPERATURE = 30;
@@ -9,6 +10,7 @@ const MAX_TEMPERATURE = 30;
 const store = useVehicleStore();
 const { state, commandPending, error } = storeToRefs(store);
 const selectedTemperature = ref(24);
+const activePanel = ref<"climate" | "cabin">("climate");
 
 watch(
   () => state.value?.climate.temperature,
@@ -60,12 +62,34 @@ async function applyTemperature() {
 <template>
   <section class="climate-panel" aria-label="空调控制">
     <div class="panel-heading">
-      <span>CLIMATE CONTROL</span>
+      <div class="panel-switch" role="tablist" aria-label="设备控制面板">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activePanel === 'climate'"
+          :class="{ active: activePanel === 'climate' }"
+          @click="activePanel = 'climate'"
+        >
+          CLIMATE
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activePanel === 'cabin'"
+          :class="{ active: activePanel === 'cabin' }"
+          @click="activePanel = 'cabin'"
+        >
+          CABIN
+        </button>
+      </div>
       <span :class="{ active: state?.climate.power }">
-        {{ state?.climate.power ? "ACTIVE" : "STANDBY" }}
+        {{ activePanel === "climate"
+          ? state?.climate.power ? "ACTIVE" : "STANDBY"
+          : "DEVICE BUS" }}
       </span>
     </div>
 
+    <div v-if="activePanel === 'climate'" class="climate-view">
     <div class="climate-title">
       <p>座舱温度</p>
       <span>{{ state?.climate.mode ?? "AUTO" }} / FAN {{ state?.climate.fanLevel ?? "--" }}</span>
@@ -124,9 +148,16 @@ async function applyTemperature() {
       </span>
       <span class="button-arrow">↗</span>
     </button>
+    </div>
+
+    <CabinControls v-else />
 
     <p v-if="error" class="command-error" role="alert">{{ error }}</p>
-    <p v-else class="command-hint">温度变化由虚拟汽车执行后才会显示</p>
+    <p v-else class="command-hint">
+      {{ activePanel === "climate"
+        ? "温度变化由虚拟汽车执行后才会显示"
+        : "所有设备状态均以虚拟汽车执行结果为准" }}
+    </p>
   </section>
 </template>
 
@@ -155,6 +186,35 @@ async function applyTemperature() {
 
 .panel-heading .active {
   color: var(--copper);
+}
+
+.panel-switch {
+  display: flex;
+  gap: 4px;
+}
+
+.panel-switch button {
+  padding: 4px 7px;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-data);
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.panel-switch button.active {
+  border-bottom-color: var(--copper);
+  color: var(--text-primary);
+}
+
+.climate-view {
+  min-height: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
 }
 
 .climate-title {

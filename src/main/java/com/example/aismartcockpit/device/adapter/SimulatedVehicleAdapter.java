@@ -63,6 +63,24 @@ public class SimulatedVehicleAdapter implements VehicleDeviceAdapter {
 			case "SET_SEAT_VENTILATION" -> state.withSeatVentilation(
 					command.parameters().path("level").asInt()
 			);
+			case "SET_WINDOW_POSITION" -> state.withWindowPosition(
+					command.parameters().path("position").asString(),
+					command.parameters().path("percent").asInt()
+			);
+			case "SET_AMBIENT_LIGHT" -> state.withAmbientLight(
+					command.parameters().get("power") == null
+							? state.ambientLight().power()
+							: command.parameters().path("power").asBoolean(),
+					command.parameters().get("color") == null
+							? state.ambientLight().color()
+							: command.parameters().path("color").asString(),
+					command.parameters().get("brightness") == null
+							? state.ambientLight().brightness()
+							: command.parameters().path("brightness").asInt()
+			);
+			case "SET_DOOR_LOCK" -> state.withDoorLocked(
+					command.parameters().path("locked").asBoolean()
+			);
 			default -> throw new IllegalStateException(
 					"unsupported command: " + command.commandType()
 			);

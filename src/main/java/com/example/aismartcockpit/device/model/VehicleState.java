@@ -8,8 +8,17 @@ public record VehicleState(
 		int batteryLevel,
 		ClimateState climate,
 		SeatState seat,
-		DoorState doors
+		DoorState doors,
+		WindowState windows,
+		AmbientLightState ambientLight
 ) {
+
+	public VehicleState {
+		windows = windows == null ? WindowState.initial() : windows;
+		ambientLight = ambientLight == null
+				? AmbientLightState.initial()
+				: ambientLight;
+	}
 
 	public VehicleState withClimateTemperature(int temperature) {
 		return new VehicleState(
@@ -25,7 +34,9 @@ public record VehicleState(
 						climate.mode()
 				),
 				seat,
-				doors
+				doors,
+				windows,
+				ambientLight
 		);
 	}
 
@@ -43,7 +54,9 @@ public record VehicleState(
 						climate.mode()
 				),
 				seat,
-				doors
+				doors,
+				windows,
+				ambientLight
 		);
 	}
 
@@ -56,7 +69,58 @@ public record VehicleState(
 				batteryLevel,
 				climate,
 				new SeatState(level, seat.heating()),
-				doors
+				doors,
+				windows,
+				ambientLight
+		);
+	}
+
+	public VehicleState withDoorLocked(boolean locked) {
+		return new VehicleState(
+				vehicleId,
+				online,
+				powerState,
+				parkingState,
+				batteryLevel,
+				climate,
+				seat,
+				new DoorState(locked),
+				windows,
+				ambientLight
+		);
+	}
+
+	public VehicleState withWindowPosition(String position, int percent) {
+		return new VehicleState(
+				vehicleId,
+				online,
+				powerState,
+				parkingState,
+				batteryLevel,
+				climate,
+				seat,
+				doors,
+				windows.withPosition(position, percent),
+				ambientLight
+		);
+	}
+
+	public VehicleState withAmbientLight(
+			boolean power,
+			String color,
+			int brightness
+	) {
+		return new VehicleState(
+				vehicleId,
+				online,
+				powerState,
+				parkingState,
+				batteryLevel,
+				climate,
+				seat,
+				doors,
+				windows,
+				new AmbientLightState(power, color, brightness)
 		);
 	}
 }

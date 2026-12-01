@@ -17,7 +17,10 @@ public class VehicleToolRegistry {
 	private static final Map<String, CommandType> TOOL_TYPES = Map.of(
 			"set_climate_power", CommandType.SET_CLIMATE_POWER,
 			"set_climate_temperature", CommandType.SET_CLIMATE_TEMPERATURE,
-			"set_seat_ventilation", CommandType.SET_SEAT_VENTILATION
+			"set_seat_ventilation", CommandType.SET_SEAT_VENTILATION,
+			"set_window_position", CommandType.SET_WINDOW_POSITION,
+			"set_ambient_light", CommandType.SET_AMBIENT_LIGHT,
+			"set_door_lock", CommandType.SET_DOOR_LOCK
 	);
 
 	private final VehicleControlService vehicleControlService;

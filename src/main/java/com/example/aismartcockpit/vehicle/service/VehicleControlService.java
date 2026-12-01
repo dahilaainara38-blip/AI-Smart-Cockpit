@@ -11,6 +11,7 @@ import com.example.aismartcockpit.device.adapter.VehicleDeviceAdapter;
 import com.example.aismartcockpit.device.model.DeviceCommand;
 import com.example.aismartcockpit.device.model.DeviceResult;
 import com.example.aismartcockpit.device.model.VehicleState;
+import com.example.aismartcockpit.device.model.WindowState;
 import com.example.aismartcockpit.vehicle.model.VehicleStatusResponse;
 import com.example.aismartcockpit.vehicle.repository.VehicleRepository;
 import org.springframework.http.HttpStatus;
@@ -21,12 +22,14 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Service
 public class VehicleControlService {
 
 	private static final int MIN_TEMPERATURE = 16;
 	private static final int MAX_TEMPERATURE = 30;
+	private static final Pattern HEX_COLOR = Pattern.compile("^#[0-9A-Fa-f]{6}$");
 
 	private final VehicleRepository vehicleRepository;
 	private final VehicleCommandRepository commandRepository;
@@ -139,6 +142,11 @@ public class VehicleControlService {
 			case SET_SEAT_VENTILATION -> validateSeatVentilation(
 					request.parameters()
 			);
+			case SET_WINDOW_POSITION -> validateWindowPosition(
+					request.parameters()
+			);
+			case SET_AMBIENT_LIGHT -> validateAmbientLight(request.parameters());
+			case SET_DOOR_LOCK -> validateDoorLock(request.parameters());
 			default -> throw unsupportedCommand(request.commandType());
 		}
 	}
@@ -189,6 +197,86 @@ public class VehicleControlService {
 			throw new BusinessException(
 					"INVALID_SEAT_VENTILATION",
 					"seat ventilation level must be between 0 and 3",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+	}
+
+	private void validateWindowPosition(JsonNode parameters) {
+		JsonNode position = parameters.get("position");
+		JsonNode percent = parameters.get("percent");
+		if (position == null || !position.isString()) {
+			throw new BusinessException(
+					"INVALID_WINDOW_POSITION",
+					"parameters.position must be a string",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+		String positionValue = position.asString();
+		if (!"ALL".equals(positionValue)
+				&& !WindowState.POSITIONS.contains(positionValue)) {
+			throw new BusinessException(
+					"INVALID_WINDOW_POSITION",
+					"unsupported window position: " + positionValue,
+					HttpStatus.BAD_REQUEST
+			);
+		}
+		if (percent == null
+				|| !percent.isIntegralNumber()
+				|| percent.asInt() < 0
+				|| percent.asInt() > 100) {
+			throw new BusinessException(
+					"INVALID_WINDOW_PERCENT",
+					"window percent must be between 0 and 100",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+	}
+
+	private void validateAmbientLight(JsonNode parameters) {
+		JsonNode power = parameters.get("power");
+		JsonNode color = parameters.get("color");
+		JsonNode brightness = parameters.get("brightness");
+		if (power == null && color == null && brightness == null) {
+			throw new BusinessException(
+					"INVALID_AMBIENT_LIGHT",
+					"at least one ambient light parameter is required",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+		if (power != null && !power.isBoolean()) {
+			throw new BusinessException(
+					"INVALID_AMBIENT_LIGHT",
+					"ambient light power must be a boolean",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+		if (color != null
+				&& (!color.isString() || !HEX_COLOR.matcher(color.asString()).matches())) {
+			throw new BusinessException(
+					"INVALID_AMBIENT_LIGHT",
+					"ambient light color must use #RRGGBB",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+		if (brightness != null
+				&& (!brightness.isIntegralNumber()
+						|| brightness.asInt() < 0
+						|| brightness.asInt() > 100)) {
+			throw new BusinessException(
+					"INVALID_AMBIENT_LIGHT",
+					"ambient light brightness must be between 0 and 100",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+	}
+
+	private void validateDoorLock(JsonNode parameters) {
+		JsonNode locked = parameters.get("locked");
+		if (locked == null || !locked.isBoolean()) {
+			throw new BusinessException(
+					"INVALID_DOOR_LOCK",
+					"parameters.locked must be a boolean",
 					HttpStatus.BAD_REQUEST
 			);
 		}

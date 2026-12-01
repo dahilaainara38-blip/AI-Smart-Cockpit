@@ -49,6 +49,16 @@ Request:
 
 Supported temperature range: 16 to 30 degrees Celsius.
 
+Additional white-listed command types:
+
+| commandType | Parameters |
+|---|---|
+| `SET_CLIMATE_POWER` | `power` boolean |
+| `SET_SEAT_VENTILATION` | `level` 0–3 |
+| `SET_WINDOW_POSITION` | `position` and `percent` 0–100 |
+| `SET_AMBIENT_LIGHT` | combination of `power`, hex `color`, `brightness` 0–100 |
+| `SET_DOOR_LOCK` | `locked` boolean |
+
 Successful response data:
 
 ```json

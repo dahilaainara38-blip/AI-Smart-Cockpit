@@ -60,7 +60,7 @@ async function submitMessage() {
       <p class="stage-kicker">CABIN INTELLIGENCE / PHASE 01</p>
       <h2>{{ messages.length > 0 ? "文字助手" : "座舱已就绪" }}</h2>
       <p v-if="messages.length === 0" class="stage-description">
-        车辆数据与空调控制已连接。可直接输入文字指令，模型服务接入后可扩展更复杂表达。
+        车辆设备与 DeepSeek 已连接。可输入多设备指令，也可使用右侧面板手动控制。
       </p>
     </div>
 
@@ -135,7 +135,9 @@ async function submitMessage() {
         </button>
       </div>
       <span class="interpreter-note">
-        {{ interpreter === "DEEPSEEK"
+        {{ messages.length === 0
+          ? "DEEPSEEK READY / 发送后显示实际解释来源"
+          : interpreter === "DEEPSEEK"
           ? "DEEPSEEK / 模型只负责意图解析，车辆权限与执行仍由后端校验"
           : interpreter === "CONFIRMATION"
             ? "CONFIRMATION / 使用上一轮待确认动作，未再次调用模型"

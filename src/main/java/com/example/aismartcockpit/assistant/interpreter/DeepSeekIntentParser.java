@@ -16,7 +16,10 @@ public class DeepSeekIntentParser {
 	private static final Set<String> ALLOWED_TOOLS = Set.of(
 			"set_climate_power",
 			"set_climate_temperature",
-			"set_seat_ventilation"
+			"set_seat_ventilation",
+			"set_window_position",
+			"set_ambient_light",
+			"set_door_lock"
 	);
 
 	private final ObjectMapper objectMapper;

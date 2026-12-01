@@ -28,6 +28,9 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 	private static final Pattern CLIMATE_POWER_OFF = Pattern.compile(
 			"(?:关闭|关掉)空调|空调(?:关闭|关掉)"
 	);
+	private static final Pattern WINDOW_PERCENT = Pattern.compile(
+			"车窗.{0,8}?(\\d{1,3})%"
+	);
 
 	private final ObjectMapper objectMapper;
 
@@ -70,8 +73,38 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 			actions.add(seatVentilation(1));
 		}
 
+		Matcher windowMatcher = WINDOW_PERCENT.matcher(normalized);
+		if (windowMatcher.find()) {
+			actions.add(windowPosition(Integer.parseInt(windowMatcher.group(1))));
+		}
+		else if (normalized.contains("打开车窗") || normalized.contains("开启车窗")) {
+			actions.add(windowPosition(100));
+		}
+		else if (normalized.contains("关闭车窗") || normalized.contains("关上车窗")) {
+			actions.add(windowPosition(0));
+		}
+
+		if (normalized.contains("打开氛围灯") || normalized.contains("开启氛围灯")) {
+			actions.add(ambientLight(true));
+		}
+		else if (normalized.contains("关闭氛围灯") || normalized.contains("关掉氛围灯")) {
+			actions.add(ambientLight(false));
+		}
+
+		boolean requiresConfirmation = false;
+		if (normalized.contains("解锁") || normalized.contains("开车门")) {
+			actions.add(doorLock(false));
+			requiresConfirmation = true;
+		}
+		else if (normalized.contains("锁车") || normalized.contains("锁定车门")) {
+			actions.add(doorLock(true));
+			requiresConfirmation = true;
+		}
+
 		if (!actions.isEmpty()) {
-			return result(AgentIntent.executeActions(actions));
+			return result(requiresConfirmation
+					? AgentIntent.proposeActions(actions)
+					: AgentIntent.executeActions(actions));
 		}
 
 		if (normalized.contains("有点热") || normalized.contains("太热")) {
@@ -112,6 +145,29 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 		return new AgentAction(
 				"set_seat_ventilation",
 				objectMapper.createObjectNode().put("level", level)
+		);
+	}
+
+	private AgentAction windowPosition(int percent) {
+		return new AgentAction(
+				"set_window_position",
+				objectMapper.createObjectNode()
+						.put("position", "ALL")
+						.put("percent", percent)
+		);
+	}
+
+	private AgentAction ambientLight(boolean power) {
+		return new AgentAction(
+				"set_ambient_light",
+				objectMapper.createObjectNode().put("power", power)
+		);
+	}
+
+	private AgentAction doorLock(boolean locked) {
+		return new AgentAction(
+				"set_door_lock",
+				objectMapper.createObjectNode().put("locked", locked)
 		);
 	}
 

@@ -34,9 +34,13 @@ public class DeepSeekIntentInterpreter implements IntentInterpreter {
 			set_climate_power: {"power": boolean}
 			set_climate_temperature: {"temperature": integer} or {"delta": integer}
 			set_seat_ventilation: {"level": 0..3}
+			set_window_position: {"position": "ALL|FRONT_LEFT|FRONT_RIGHT|REAR_LEFT|REAR_RIGHT", "percent": 0..100}
+			set_ambient_light: combination of {"power": boolean}, {"color": "#RRGGBB"}, {"brightness": 0..100}
+			set_door_lock: {"locked": boolean}
 
 			EXECUTE means the user explicitly requested the actions.
 			PROPOSE means the request is indirect and needs confirmation.
+			Always use PROPOSE for any door unlock request, even when explicit.
 			Return at most 5 actions in execution order.
 			Do not answer the user and do not invent vehicle actions.
 			""";

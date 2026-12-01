@@ -1,8 +1,13 @@
 import { computed, ref } from "vue";
 import { defineStore } from "pinia";
-import { fetchVehicleStatus, setClimateTemperature } from "../api/vehicle";
+import {
+  fetchVehicleStatus,
+  sendVehicleCommand,
+  setClimateTemperature,
+} from "../api/vehicle";
 import type {
   CommandExecutionResult,
+  CommandType,
   VehicleStatusResponse,
 } from "../types/vehicle";
 
@@ -51,6 +56,31 @@ export const useVehicleStore = defineStore("vehicle", () => {
     }
   }
 
+  async function sendCommand(
+    commandType: CommandType,
+    parameters: Record<string, unknown>,
+  ) {
+    commandPending.value = true;
+    error.value = "";
+    try {
+      const command = await sendVehicleCommand(
+        VEHICLE_ID,
+        commandType,
+        parameters,
+      );
+      acceptCommand(command);
+      if (command.status !== "SUCCEEDED") {
+        error.value = command.message;
+      }
+      return command;
+    } catch (requestError) {
+      error.value = readError(requestError);
+      return null;
+    } finally {
+      commandPending.value = false;
+    }
+  }
+
   function acceptCommand(command: CommandExecutionResult) {
     lastCommand.value = command;
     if (command.status === "SUCCEEDED" && command.state) {
@@ -71,6 +101,7 @@ export const useVehicleStore = defineStore("vehicle", () => {
     error,
     refresh,
     applyTemperature,
+    sendCommand,
     acceptCommand,
   };
 });

@@ -573,6 +573,12 @@ public class AssistantService {
 					+ (parameters.path("power").asBoolean() ? "打开" : "关闭");
 			case "set_seat_ventilation" -> prefix + "把座椅通风设置为"
 					+ parameters.path("level").asInt() + "档";
+			case "set_window_position" -> prefix + "把车窗开度设置为"
+					+ parameters.path("percent").asInt() + "%";
+			case "set_ambient_light" -> prefix + "把氛围灯"
+					+ (parameters.path("power").asBoolean() ? "打开" : "关闭");
+			case "set_door_lock" -> prefix + "把车门"
+					+ (parameters.path("locked").asBoolean() ? "锁定" : "解锁");
 			default -> prefix + "完成车辆操作";
 		};
 	}

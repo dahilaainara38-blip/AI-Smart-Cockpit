@@ -64,6 +64,42 @@ class AssistantServiceTests {
 	}
 
 	@Test
+	void workflowControlsWindowsAndAmbientLight() {
+		AssistantTurnResponse response = assistantService.handleTurn(
+				"打开车窗并打开氛围灯",
+				null,
+				"window-ambient-plan"
+		);
+
+		assertThat(response.commands()).hasSize(2);
+		assertThat(response.commands().get(0).state().windows().positions().values())
+				.containsOnly(100);
+		assertThat(response.commands().get(1).state().ambientLight().power())
+				.isTrue();
+	}
+
+	@Test
+	void doorUnlockAlwaysRequiresConfirmation() {
+		AssistantTurnResponse proposal = assistantService.handleTurn(
+				"解锁车门",
+				null,
+				null
+		);
+
+		assertThat(proposal.sessionState()).isEqualTo("AWAITING_CONFIRMATION");
+		assertThat(proposal.command()).isNull();
+
+		AssistantTurnResponse confirmed = assistantService.handleTurn(
+				"可以",
+				proposal.sessionId(),
+				"door-unlock-confirmation"
+		);
+
+		assertThat(confirmed.command()).isNotNull();
+		assertThat(confirmed.command().state().doors().locked()).isFalse();
+	}
+
+	@Test
 	void unsupportedTextDoesNotCallVehicleTool() {
 		AssistantTurnResponse response = assistantService.handleTurn(
 				"今天天气怎么样",

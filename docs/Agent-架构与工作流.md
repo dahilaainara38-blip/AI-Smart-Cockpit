@@ -54,6 +54,9 @@ Request Router
 set_climate_power
 set_climate_temperature
 set_seat_ventilation
+set_window_position
+set_ambient_light
+set_door_lock
 ```
 
 工具的职责只有参数转换和调用 `VehicleControlService`。工具不能直接修改数据库，
@@ -114,10 +117,11 @@ Spring AI 2.1 的 `ToolCallingAdvisor` 会递归执行模型请求的工具，�
 当前已实现：
 
 - 最多 5 个有序动作。
-- 空调温度、空调开关和座椅通风三个白名单工具。
+- 空调温度、空调开关、座椅通风、车窗、氛围灯和车门锁六个白名单工具。
 - 所有动作执行前统一参数校验。
 - 每个动作独立 `commandId`。
 - 前端显示 `WORKFLOW / N COMMANDS`。
+- 车门解锁强制进入 `PROPOSAL` 并等待用户确认。
 - 旧单工具解释路径保持兼容。
 
 如启用，需要显式收紧限制：

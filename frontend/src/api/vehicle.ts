@@ -2,6 +2,7 @@ import { http } from "./http";
 import type {
   ApiResponse,
   CommandExecutionResult,
+  CommandType,
   VehicleStatusResponse,
 } from "../types/vehicle";
 
@@ -27,6 +28,23 @@ export async function setClimateTemperature(
     {
       headers: {
         "Idempotency-Key": `web-temperature-${crypto.randomUUID()}`,
+      },
+    },
+  );
+  return response.data.data;
+}
+
+export async function sendVehicleCommand(
+  vehicleId: string,
+  commandType: CommandType,
+  parameters: Record<string, unknown>,
+): Promise<CommandExecutionResult> {
+  const response = await http.post<ApiResponse<CommandExecutionResult>>(
+    `/vehicles/${vehicleId}/commands`,
+    { commandType, parameters },
+    {
+      headers: {
+        "Idempotency-Key": `web-${commandType}-${crypto.randomUUID()}`,
       },
     },
   );

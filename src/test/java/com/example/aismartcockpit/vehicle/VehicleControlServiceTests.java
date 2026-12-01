@@ -124,4 +124,47 @@ class VehicleControlServiceTests {
 		assertThat(power.state().climate().power()).isFalse();
 		assertThat(seat.state().seat().ventilation()).isEqualTo(3);
 	}
+
+	@Test
+	void supportsWindowAmbientLightAndDoorCommands() throws Exception {
+		CommandExecutionResult window = vehicleControlService.executeCommand(
+				"CAR-001",
+				new CreateVehicleCommandRequest(
+						CommandType.SET_WINDOW_POSITION,
+						objectMapper.readTree(
+								"{\"position\":\"ALL\",\"percent\":50}"
+						)
+				),
+				"test-user",
+				"window-command"
+		);
+		CommandExecutionResult ambient = vehicleControlService.executeCommand(
+				"CAR-001",
+				new CreateVehicleCommandRequest(
+						CommandType.SET_AMBIENT_LIGHT,
+						objectMapper.readTree(
+								"{\"power\":true,\"color\":\"#4A90E2\","
+										+ "\"brightness\":70}"
+						)
+				),
+				"test-user",
+				"ambient-command"
+		);
+		CommandExecutionResult doors = vehicleControlService.executeCommand(
+				"CAR-001",
+				new CreateVehicleCommandRequest(
+						CommandType.SET_DOOR_LOCK,
+						objectMapper.readTree("{\"locked\":false}")
+				),
+				"test-user",
+				"door-command"
+		);
+
+		assertThat(window.state().windows().positions().values())
+				.containsOnly(50);
+		assertThat(ambient.state().ambientLight().power()).isTrue();
+		assertThat(ambient.state().ambientLight().color()).isEqualTo("#4A90E2");
+		assertThat(ambient.state().ambientLight().brightness()).isEqualTo(70);
+		assertThat(doors.state().doors().locked()).isFalse();
+	}
 }

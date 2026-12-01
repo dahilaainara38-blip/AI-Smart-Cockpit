@@ -22,6 +22,16 @@ export interface DoorState {
   locked: boolean;
 }
 
+export interface WindowState {
+  positions: Record<string, number>;
+}
+
+export interface AmbientLightState {
+  power: boolean;
+  color: string;
+  brightness: number;
+}
+
 export interface VehicleState {
   vehicleId: string;
   online: boolean;
@@ -31,6 +41,8 @@ export interface VehicleState {
   climate: ClimateState;
   seat: SeatState;
   doors: DoorState;
+  windows: WindowState;
+  ambientLight: AmbientLightState;
 }
 
 export interface VehicleStatusResponse {
@@ -38,7 +50,13 @@ export interface VehicleStatusResponse {
   state: VehicleState;
 }
 
-export type CommandType = "SET_CLIMATE_TEMPERATURE";
+export type CommandType =
+  | "SET_CLIMATE_POWER"
+  | "SET_CLIMATE_TEMPERATURE"
+  | "SET_SEAT_VENTILATION"
+  | "SET_WINDOW_POSITION"
+  | "SET_AMBIENT_LIGHT"
+  | "SET_DOOR_LOCK";
 
 export interface CommandExecutionResult {
   commandId: string;
