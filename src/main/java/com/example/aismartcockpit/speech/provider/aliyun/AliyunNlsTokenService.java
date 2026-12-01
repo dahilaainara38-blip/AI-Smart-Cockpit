@@ -1,6 +1,7 @@
 package com.example.aismartcockpit.speech.provider.aliyun;
 
 import com.example.aismartcockpit.common.error.BusinessException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
@@ -45,6 +46,7 @@ public class AliyunNlsTokenService {
 	private final HttpClient httpClient;
 	private volatile CachedToken cachedToken;
 
+	@Autowired
 	public AliyunNlsTokenService(
 			ObjectMapper objectMapper,
 			@Value("${cockpit.speech.aliyun.access-key-id:}")

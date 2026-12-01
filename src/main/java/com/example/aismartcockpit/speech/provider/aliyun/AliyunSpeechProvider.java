@@ -4,6 +4,7 @@ import com.example.aismartcockpit.common.error.BusinessException;
 import com.example.aismartcockpit.speech.model.SpeechSynthesisResponse;
 import com.example.aismartcockpit.speech.model.SpeechTranscriptionResponse;
 import com.example.aismartcockpit.speech.provider.SpeechProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
@@ -58,6 +59,7 @@ public class AliyunSpeechProvider implements SpeechProvider {
 	private final int sampleRate;
 	private final HttpClient httpClient;
 
+	@Autowired
 	public AliyunSpeechProvider(
 			AliyunNlsTokenService tokenService,
 			ObjectMapper objectMapper,
