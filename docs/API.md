@@ -243,3 +243,62 @@ for each device operation:
   ]
 }
 ```
+
+## Speech transcription
+
+`POST /api/v1/speech/transcriptions`
+
+Multipart request:
+
+| Field | Required | Description |
+|---|---|---|
+| `audio` | Yes | Audio recording with an `audio/*` content type, up to 10 MB |
+| `demoTranscript` | No | Demo text used by the placeholder ASR provider |
+
+Without `demoTranscript`, the placeholder provider returns the configured
+`SPEECH_PLACEHOLDER_TRANSCRIPT`, which defaults to `把空调调到24度`.
+
+```json
+{
+  "requestId": "ASR-...",
+  "provider": "PLACEHOLDER",
+  "status": "PLACEHOLDER",
+  "transcript": "把空调调到24度",
+  "confidence": null,
+  "audioBytes": 18432
+}
+```
+
+The placeholder does not claim to understand the uploaded audio, so
+`confidence` is `null`. The frontend places the transcript in the assistant
+input for user review before sending it to the Agent.
+
+## Speech synthesis
+
+`POST /api/v1/speech/syntheses`
+
+Request:
+
+```json
+{
+  "text": "空调已设置为24摄氏度"
+}
+```
+
+Placeholder response:
+
+```json
+{
+  "requestId": "TTS-...",
+  "provider": "PLACEHOLDER",
+  "status": "PLACEHOLDER",
+  "text": "空调已设置为24摄氏度",
+  "format": "audio/mpeg",
+  "audioUrl": null,
+  "audioBase64": null
+}
+```
+
+The frontend uses the browser `speechSynthesis` API as a local demo fallback
+when the provider returns no audio. Replacing the backend `SpeechProvider`
+implementation will enable cloud audio without changing the UI contract.

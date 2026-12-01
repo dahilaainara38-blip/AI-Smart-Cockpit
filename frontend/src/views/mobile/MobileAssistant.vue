@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from "vue";
 import { storeToRefs } from "pinia";
+import VoiceMicButton from "../../components/voice/VoiceMicButton.vue";
+import VoiceSpeakButton from "../../components/voice/VoiceSpeakButton.vue";
 import { useAssistantStore } from "../../stores/assistant";
 import { useVehicleStore } from "../../stores/vehicle";
+import { useVoiceStore } from "../../stores/voice";
 
 const assistantStore = useAssistantStore();
 const vehicleStore = useVehicleStore();
+const voiceStore = useVoiceStore();
 const {
   interpreter,
   messages,
@@ -13,6 +17,7 @@ const {
   sessionState,
 } = storeToRefs(assistantStore);
 const input = ref("");
+const inputWasVoice = ref(false);
 const conversation = ref<HTMLElement>();
 
 const SUGGESTIONS = [
@@ -35,7 +40,9 @@ async function submitMessage(text = input.value) {
   if (pending.value) {
     return;
   }
+  const shouldSpeakReply = inputWasVoice.value && text === input.value;
   input.value = "";
+  inputWasVoice.value = false;
   const response = await assistantStore.send(text);
   if (response) {
     const completedCommand = [...response.commands]
@@ -44,12 +51,24 @@ async function submitMessage(text = input.value) {
     if (completedCommand) {
       vehicleStore.acceptCommand(completedCommand);
     }
+    if (shouldSpeakReply) {
+      void voiceStore.speak(response.reply);
+    }
   }
   await nextTick();
   conversation.value?.scrollTo({
     top: conversation.value.scrollHeight,
     behavior: "smooth",
   });
+}
+
+function acceptVoiceTranscript(transcript: string) {
+  input.value = transcript;
+  inputWasVoice.value = true;
+}
+
+function markTypedInput() {
+  inputWasVoice.value = false;
 }
 </script>
 
@@ -104,12 +123,18 @@ async function submitMessage(text = input.value) {
         >
           <span>{{ message.role === "user" ? "YOU" : "ASSISTANT" }}</span>
           <p>{{ message.text }}</p>
-          <small v-if="message.toolName">
-            {{ message.interpreter }} ·
-            {{ message.commandCount && message.commandCount > 1
-              ? `${message.commandCount} 个车辆动作`
-              : message.toolName }}
-          </small>
+          <div class="mobile-message-footer">
+            <small v-if="message.toolName">
+              {{ message.interpreter }} ·
+              {{ message.commandCount && message.commandCount > 1
+                ? `${message.commandCount} 个车辆动作`
+                : message.toolName }}
+            </small>
+            <VoiceSpeakButton
+              v-if="message.role === 'assistant'"
+              :text="message.text"
+            />
+          </div>
         </article>
 
         <div v-if="pending" class="assistant-thinking">
@@ -145,12 +170,17 @@ async function submitMessage(text = input.value) {
           autocomplete="off"
           placeholder="例如：我有点热"
           :disabled="pending"
+          @input="markTypedInput"
+        />
+        <VoiceMicButton
+          :disabled="pending"
+          @transcript="acceptVoiceTranscript"
         />
         <button type="submit" :disabled="pending || !input.trim()">
           {{ pending ? "…" : "发送" }}
         </button>
       </div>
-      <small>语音输入将在 ASR / TTS 阶段接入</small>
+      <small>语音使用占位 ASR / TTS · 识别后请复核再发送</small>
     </form>
   </div>
 </template>
@@ -365,10 +395,18 @@ async function submitMessage(text = input.value) {
   line-height: 1.65;
 }
 
-.mobile-message small {
+.mobile-message-footer small {
   color: var(--mobile-muted);
   font-size: 0.51rem;
   line-height: 1.5;
+}
+
+.mobile-message-footer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 2px;
 }
 
 .assistant-thinking {
@@ -456,7 +494,7 @@ async function submitMessage(text = input.value) {
 
 .mobile-assistant-input > div {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;
   gap: 8px;
   padding: 5px;
   border: 1px solid var(--mobile-line);

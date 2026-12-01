@@ -3,9 +3,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { storeToRefs } from "pinia";
 import { useAssistantStore } from "../stores/assistant";
 import { useVehicleStore } from "../stores/vehicle";
+import { useVoiceStore } from "../stores/voice";
+import VoiceMicButton from "./voice/VoiceMicButton.vue";
+import VoiceSpeakButton from "./voice/VoiceSpeakButton.vue";
 
 const assistantStore = useAssistantStore();
 const vehicleStore = useVehicleStore();
+const voiceStore = useVoiceStore();
 const {
   messages,
   pending,
@@ -15,6 +19,7 @@ const {
 
 const now = ref(new Date());
 const input = ref("");
+const inputWasVoice = ref(false);
 const messagePanel = ref<HTMLElement>();
 let timer: number | undefined;
 
@@ -40,16 +45,30 @@ onBeforeUnmount(() => {
 
 async function submitMessage() {
   const text = input.value;
+  const shouldSpeakReply = inputWasVoice.value;
   input.value = "";
+  inputWasVoice.value = false;
   const response = await assistantStore.send(text);
   if (response?.command?.status === "SUCCEEDED") {
     vehicleStore.acceptCommand(response.command);
+  }
+  if (response && shouldSpeakReply) {
+    void voiceStore.speak(response.reply);
   }
   await nextTick();
   messagePanel.value?.scrollTo({
     top: messagePanel.value.scrollHeight,
     behavior: "smooth",
   });
+}
+
+function acceptVoiceTranscript(transcript: string) {
+  input.value = transcript;
+  inputWasVoice.value = true;
+}
+
+function markTypedInput() {
+  inputWasVoice.value = false;
 }
 </script>
 
@@ -80,12 +99,18 @@ async function submitMessage() {
           {{ message.role === "user" ? "YOU" : "ASSISTANT" }}
         </span>
         <p>{{ message.text }}</p>
-        <span v-if="message.toolName" class="tool-call">
-          {{ message.interpreter }} ·
-          {{ message.commandCount && message.commandCount > 1
-            ? `WORKFLOW / ${message.commandCount} COMMANDS`
-            : `TOOL / ${message.toolName}` }}
-        </span>
+        <div class="message-footer">
+          <span v-if="message.toolName" class="tool-call">
+            {{ message.interpreter }} ·
+            {{ message.commandCount && message.commandCount > 1
+              ? `WORKFLOW / ${message.commandCount} COMMANDS`
+              : `TOOL / ${message.toolName}` }}
+          </span>
+          <VoiceSpeakButton
+            v-if="message.role === 'assistant'"
+            :text="message.text"
+          />
+        </div>
       </article>
       <div v-if="pending" class="thinking">
         <i></i><i></i><i></i>
@@ -129,6 +154,11 @@ async function submitMessage() {
           maxlength="500"
           autocomplete="off"
           placeholder="例如：把空调调到24度"
+          @input="markTypedInput"
+        />
+        <VoiceMicButton
+          :disabled="pending"
+          @transcript="acceptVoiceTranscript"
         />
         <button type="submit" :disabled="pending || !input.trim()">
           {{ pending ? "执行中" : "发送" }}
@@ -367,9 +397,15 @@ h2 {
 }
 
 .tool-call {
-  display: inline-block;
-  margin-top: 9px;
   color: var(--ice);
+}
+
+.message-footer {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 9px;
 }
 
 .thinking {
@@ -418,7 +454,8 @@ h2 {
 
 .input-line {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
   border-bottom: 1px solid var(--line-bright);
 }
 
