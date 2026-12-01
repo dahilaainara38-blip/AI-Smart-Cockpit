@@ -41,12 +41,13 @@ V1.0 要打通一条可复现的三端业务闭环：
 - 第一阶段动态 Agent：Request Router + Spring AI 只读 Tool Calling + Java 写操作审核。
 - 第二阶段写工具确认：Spring AI 暂停写 Tool Call，数据库保存动作计划，用户许可后由 Java Workflow 执行。
 - WebSocket 多端实时状态同步：事务提交后广播、断线重连、事件去重和版本防回退。
+- 手机移动端首版：车辆首页、空调/座椅/车窗/氛围灯/门锁远程控制和移动版 AI 助手。
 
 尚未开始：
 
-- Vue 3 手机端。
 - ASR、TTS 语音闭环。
 - 用户登录、车辆绑定和正式权限体系。
+- 手机端操作历史和正式 PWA 安装流程。
 
 ## 技术栈
 
@@ -111,7 +112,7 @@ docker compose ps
 ./mvnw spring-boot:run
 ```
 
-另开一个终端启动座舱前端：
+另开一个终端启动前端：
 
 ```bash
 cd frontend
@@ -122,7 +123,8 @@ npm run dev
 浏览器访问：
 
 ```text
-http://localhost:5173/cockpit
+座舱端：http://localhost:5173/cockpit
+手机端：http://localhost:5173/mobile
 ```
 
 开发服务器会把 `/api` 和 `/ws` 请求代理到 `http://localhost:8080`。
@@ -225,7 +227,7 @@ LLM_MODEL=deepseek-flash
 6. ASR、TTS 完整语音闭环。
 7. 权限、异常、测试、部署和竞赛演示。
 
-当前已完成第 1 至第 4 阶段，并完成第 5 阶段的后端与 Web 座舱实时同步；手机端和完整语音闭环仍待开发。
+当前已完成第 1 至第 5 阶段。手机端 Web 版已经完成基础车辆控制和助手交互，正式账号、操作历史、PWA 和完整语音闭环仍待开发。
 
 ## 开发约束
 

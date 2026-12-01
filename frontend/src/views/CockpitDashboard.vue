@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from "vue";
+import { RouterLink } from "vue-router";
 import { storeToRefs } from "pinia";
 import AssistantStage from "../components/AssistantStage.vue";
 import ClimateControl from "../components/ClimateControl.vue";
@@ -30,6 +31,9 @@ onBeforeUnmount(() => {
         </a>
         <div class="header-meta">
           <span>REMOTE VEHICLE INTERFACE</span>
+          <RouterLink class="mobile-link" to="/mobile">
+            MOBILE VIEW ↗
+          </RouterLink>
           <button
             class="refresh-button"
             type="button"
@@ -135,6 +139,15 @@ onBeforeUnmount(() => {
   font-family: inherit;
   font-size: 0.66rem;
   cursor: pointer;
+}
+
+.mobile-link {
+  color: var(--copper);
+  text-decoration: none;
+}
+
+.mobile-link:hover {
+  color: var(--text-primary);
 }
 
 .refresh-button:hover:not(:disabled) {
