@@ -139,6 +139,8 @@ async function submitMessage() {
           ? "DEEPSEEK READY / 发送后显示实际解释来源"
           : interpreter === "DEEPSEEK_TOOL_CALL"
             ? "DEEPSEEK TOOL CALL / 已通过只读工具读取真实车辆状态"
+          : interpreter === "DEEPSEEK_TOOL_CONFIRMATION"
+            ? "DEEPSEEK TOOL CONFIRMATION / 写工具已暂停，等待您的许可"
           : interpreter === "DEEPSEEK_DYNAMIC"
             ? "DEEPSEEK DYNAMIC / 动态规划完成，未调用只读工具"
           : interpreter === "DEEPSEEK"

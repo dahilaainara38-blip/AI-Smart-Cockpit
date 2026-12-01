@@ -13,6 +13,7 @@ export interface AssistantMessage {
     | "DEEPSEEK"
     | "DEEPSEEK_TOOL_CALL"
     | "DEEPSEEK_DYNAMIC"
+    | "DEEPSEEK_TOOL_CONFIRMATION"
     | "CONFIRMATION";
   commandCount?: number;
 }
@@ -28,6 +29,7 @@ export const useAssistantStore = defineStore("assistant", () => {
     | "DEEPSEEK"
     | "DEEPSEEK_TOOL_CALL"
     | "DEEPSEEK_DYNAMIC"
+    | "DEEPSEEK_TOOL_CONFIRMATION"
     | "CONFIRMATION"
   >("RULE_BASED");
   const sessionState = ref<"IDLE" | "AWAITING_CONFIRMATION">("IDLE");

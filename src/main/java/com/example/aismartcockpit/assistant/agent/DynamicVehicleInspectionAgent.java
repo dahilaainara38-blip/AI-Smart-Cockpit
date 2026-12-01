@@ -2,13 +2,20 @@ package com.example.aismartcockpit.assistant.agent;
 
 import com.example.aismartcockpit.assistant.interpreter.DeepSeekConfiguredCondition;
 import com.example.aismartcockpit.assistant.interpreter.DeepSeekIntentParser;
+import com.example.aismartcockpit.assistant.model.AgentAction;
 import com.example.aismartcockpit.assistant.model.AgentIntent;
 import com.example.aismartcockpit.assistant.model.InterpretationContext;
 import com.example.aismartcockpit.assistant.model.InterpretationResult;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.model.tool.ToolCallDecisions;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 @Component
@@ -24,20 +31,11 @@ public class DynamicVehicleInspectionAgent {
 			Return unsupported only when the request is unrelated to vehicle comfort
 			or no valid adjustment exists.
 
-			After inspection, return JSON only:
-			{"action":"PROPOSE_VEHICLE_ACTIONS","actions":[{"tool":"set_climate_temperature","parameters":{"temperature":24}}]}
-			or
-			{"action":"PROPOSE_VEHICLE_ACTIONS","actions":[{"tool":"set_climate_power","parameters":{"power":true}},{"tool":"set_seat_ventilation","parameters":{"level":1}}]}
-			or
-			{"action":"UNSUPPORTED","actions":[]}
+			For adjustments, call the provided write tools directly in the required order.
+			All write tools pause for human confirmation and do not execute immediately.
 
-			Allowed write tools in the proposed plan:
-			set_climate_power: {"power": boolean}
-			set_climate_temperature: {"temperature": integer}
-			set_seat_ventilation: {"level": 0..3}
-			set_window_position: {"position":"ALL|FRONT_LEFT|FRONT_RIGHT|REAR_LEFT|REAR_RIGHT","percent":0..100}
-			set_ambient_light: combination of power, #RRGGBB color, brightness 0..100
-			set_door_lock: {"locked": boolean}
+			When no write tool is needed, return JSON only:
+			{"action":"UNSUPPORTED","actions":[]}
 
 			Return at most 5 actions. Door unlock must be included only as a proposal.
 			Do not answer in natural language and do not use Markdown.
@@ -45,36 +43,73 @@ public class DynamicVehicleInspectionAgent {
 
 	private final ChatClient chatClient;
 	private final VehicleReadTools readTools;
+	private final VehicleWriteTools writeTools;
 	private final DeepSeekIntentParser parser;
+	private final ObjectMapper objectMapper;
 
 	public DynamicVehicleInspectionAgent(
 			ChatClient.Builder chatClientBuilder,
 			VehicleReadTools readTools,
-			DeepSeekIntentParser parser
+			VehicleWriteTools writeTools,
+			DeepSeekIntentParser parser,
+			ObjectMapper objectMapper
 	) {
 		this.chatClient = chatClientBuilder.defaultSystem(SYSTEM_PROMPT).build();
 		this.readTools = readTools;
+		this.writeTools = writeTools;
 		this.parser = parser;
+		this.objectMapper = objectMapper;
 	}
 
 	public InterpretationResult interpret(
 			InterpretationContext context,
-			String vehicleId
+			String vehicleId,
+			String requestedBy,
+			String idempotencyKey
 	) {
 		ToolInvocationTrace trace = new ToolInvocationTrace();
-		String content = chatClient.prompt()
+		ChatResponse response = chatClient.prompt()
 				.user(context.message())
-				.tools(readTools)
+				.tools(readTools, writeTools)
 				.toolContext(Map.of(
 						"vehicleId", vehicleId,
+						"requestedBy", requestedBy,
+						"idempotencyKey", idempotencyKey,
 						"toolInvocationTrace", trace
 				))
 				.call()
-				.content();
+				.chatResponse();
+
+		List<String> awaiting = ToolCallDecisions.awaitingDecision(response);
+		if (!awaiting.isEmpty()) {
+			List<AgentAction> actions = pausedActions(response.getResult().getOutput());
+			return new InterpretationResult(
+					AgentIntent.proposeActions(actions),
+					"DEEPSEEK_TOOL_CONFIRMATION"
+			);
+		}
+
+		String content = response.getResult().getOutput().getText();
 		AgentIntent intent = parser.parse(content);
 		return new InterpretationResult(
 				intent,
 				trace.hasToolCalls() ? "DEEPSEEK_TOOL_CALL" : "DEEPSEEK_DYNAMIC"
 		);
+	}
+
+	private List<AgentAction> pausedActions(AssistantMessage message) {
+		List<AgentAction> actions = new ArrayList<>();
+		for (AssistantMessage.ToolCall toolCall : message.getToolCalls()) {
+			actions.add(new AgentAction(
+					toolCall.name(),
+					objectMapper.readTree(toolCall.arguments())
+			));
+		}
+		if (actions.isEmpty()) {
+			throw new IllegalStateException(
+					"Spring AI paused without any write tool calls"
+			);
+		}
+		return actions;
 	}
 }

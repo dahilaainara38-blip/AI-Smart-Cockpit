@@ -4,7 +4,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | 第一阶段动态只读 Tool Calling 已实现 |
+| 状态 | 第二阶段写 Tool Calling 确认已实现 |
 | 当前模式 | 单 Agent + 结构化动作 + Java Workflow |
 | 后续模式 | 按需接入 Spring AI ToolCallingAdvisor |
 
@@ -133,6 +133,18 @@ Agent V2 第一阶段：
 - 单轮总工具调用上限为 3，单工具调用上限为 1。
 - 动态 Agent 只能提出写操作计划，写操作仍由 Java Workflow 执行。
 - 响应来源可区分 `DEEPSEEK_TOOL_CALL`、`DEEPSEEK_DYNAMIC` 和 `DEEPSEEK`。
+
+Agent V2 第二阶段：
+
+- 六个写工具通过 `@Tool` 注册，并设置 `requiresConfirmation=true`。
+- 模型完成只读检查后可以直接请求写工具。
+- Spring AI 在任一写操作执行前暂停整个回复。
+- 暂停的 Tool Calls 转换为结构化动作计划。
+- 动作计划写入 MySQL 的 `assistant_session_context`。
+- 用户回复“可以”后由 Java Workflow 执行；回复“不用”直接取消。
+- 不持久化框架内部的 ChatResponse，也不依赖内存暂停状态。
+- 低风险明确指令继续走结构化 Workflow，不额外确认。
+- 隐含调整和敏感操作必须确认。
 
 如启用，需要显式收紧限制：
 

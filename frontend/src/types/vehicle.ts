@@ -106,6 +106,7 @@ export interface AssistantTurnResponse {
     | "DEEPSEEK"
     | "DEEPSEEK_TOOL_CALL"
     | "DEEPSEEK_DYNAMIC"
+    | "DEEPSEEK_TOOL_CONFIRMATION"
     | "CONFIRMATION";
   intent: AgentIntent;
   toolName: string | null;

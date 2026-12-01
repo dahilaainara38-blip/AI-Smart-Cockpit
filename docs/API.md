@@ -146,6 +146,7 @@ For dynamic inspection requests, `interpreter` can also be:
 
 - `DEEPSEEK_TOOL_CALL`: read-only Spring AI tools were called before planning.
 - `DEEPSEEK_DYNAMIC`: dynamic planning completed without a read-only tool call.
+- `DEEPSEEK_TOOL_CONFIRMATION`: Spring AI paused write tool calls before execution.
 
 An indirect request returns `PROPOSE_CLIMATE_TEMPERATURE` and
 `sessionState=AWAITING_CONFIRMATION` without creating a vehicle command. Send

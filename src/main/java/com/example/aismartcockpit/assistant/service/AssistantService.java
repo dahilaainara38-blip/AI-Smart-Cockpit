@@ -153,7 +153,8 @@ public class AssistantService {
 		);
 		InterpretationResult interpretation = interpret(
 				message,
-				interpretationContext
+				interpretationContext,
+				idempotencyKey
 		);
 		AgentIntent intent = interpretation.intent();
 
@@ -219,14 +220,20 @@ public class AssistantService {
 
 	private InterpretationResult interpret(
 			String message,
-			InterpretationContext interpretationContext
+			InterpretationContext interpretationContext,
+			String idempotencyKey
 	) {
 		if (requestRouter.requiresDynamicInspection(message)) {
 			DynamicVehicleInspectionAgent dynamicAgent =
 					dynamicAgentProvider.getIfAvailable();
 			if (dynamicAgent != null) {
 				try {
-					return dynamicAgent.interpret(interpretationContext, VEHICLE_ID);
+					return dynamicAgent.interpret(
+							interpretationContext,
+							VEHICLE_ID,
+							DEMO_USER,
+							assistantIdempotencyKey(idempotencyKey)
+					);
 				}
 				catch (RuntimeException exception) {
 					log.warn(

@@ -39,6 +39,7 @@ V1.0 要打通一条可复现的三端业务闭环：
 - DeepSeek 单句多动作计划与 Java Workflow，支持空调温度和座椅通风独立指令。
 - CABIN 手动控制与 Agent 工具覆盖车窗、氛围灯和车门锁。
 - 第一阶段动态 Agent：Request Router + Spring AI 只读 Tool Calling + Java 写操作审核。
+- 第二阶段写工具确认：Spring AI 暂停写 Tool Call，数据库保存动作计划，用户许可后由 Java Workflow 执行。
 
 尚未开始：
 
