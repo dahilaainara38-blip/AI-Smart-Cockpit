@@ -36,6 +36,10 @@ Optional header:
 Idempotency-Key: unique-client-request-key
 ```
 
+Reusing a key with identical command parameters returns the original command.
+Reusing it with different parameters returns HTTP 409 with code
+`IDEMPOTENCY_KEY_REUSED`.
+
 Request:
 
 ```json

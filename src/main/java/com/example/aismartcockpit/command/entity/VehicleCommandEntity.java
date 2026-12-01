@@ -48,6 +48,9 @@ public class VehicleCommandEntity {
 	@Column(name = "idempotency_key", length = 128)
 	private String idempotencyKey;
 
+	@Column(name = "idempotency_payload_hash", length = 64)
+	private String idempotencyPayloadHash;
+
 	@Column(name = "created_at", nullable = false)
 	private LocalDateTime createdAt;
 
@@ -63,7 +66,8 @@ public class VehicleCommandEntity {
 			String requestedBy,
 			CommandType commandType,
 			String parametersJson,
-			String idempotencyKey
+			String idempotencyKey,
+			String idempotencyPayloadHash
 	) {
 		this.commandId = commandId;
 		this.vehicleId = vehicleId;
@@ -71,6 +75,7 @@ public class VehicleCommandEntity {
 		this.commandType = commandType;
 		this.parametersJson = parametersJson;
 		this.idempotencyKey = idempotencyKey;
+		this.idempotencyPayloadHash = idempotencyPayloadHash;
 		this.status = CommandStatus.CREATED;
 		this.createdAt = LocalDateTime.now();
 	}
@@ -130,6 +135,10 @@ public class VehicleCommandEntity {
 
 	public String getIdempotencyKey() {
 		return idempotencyKey;
+	}
+
+	public String getIdempotencyPayloadHash() {
+		return idempotencyPayloadHash;
 	}
 
 	public LocalDateTime getCreatedAt() {

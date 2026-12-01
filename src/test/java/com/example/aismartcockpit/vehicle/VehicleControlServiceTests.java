@@ -9,6 +9,7 @@ import com.example.aismartcockpit.vehicle.service.VehicleControlService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
@@ -76,6 +77,81 @@ class VehicleControlServiceTests {
 				request,
 				"test-user",
 				"same-request"
+		);
+
+		assertThat(second.commandId()).isEqualTo(first.commandId());
+		assertThat(second.stateVersion()).isEqualTo(first.stateVersion());
+	}
+
+	@Test
+	void idempotencyKeyWithDifferentParametersReturnsConflict() throws Exception {
+		CreateVehicleCommandRequest firstRequest = new CreateVehicleCommandRequest(
+				CommandType.SET_CLIMATE_TEMPERATURE,
+				objectMapper.readTree("{\"temperature\":24}")
+		);
+		CreateVehicleCommandRequest conflictingRequest = new CreateVehicleCommandRequest(
+				CommandType.SET_CLIMATE_TEMPERATURE,
+				objectMapper.readTree("{\"temperature\":30}")
+		);
+
+		CommandExecutionResult first = vehicleControlService.executeCommand(
+				"CAR-001",
+				firstRequest,
+				"test-user",
+				"conflicting-request"
+		);
+
+		assertThatThrownBy(() -> vehicleControlService.executeCommand(
+				"CAR-001",
+				conflictingRequest,
+				"test-user",
+				"conflicting-request"
+		))
+				.isInstanceOf(BusinessException.class)
+				.satisfies(exception -> {
+					BusinessException businessException =
+							(BusinessException) exception;
+					assertThat(businessException.getCode())
+							.isEqualTo("IDEMPOTENCY_KEY_REUSED");
+					assertThat(businessException.getStatus())
+							.isEqualTo(HttpStatus.CONFLICT);
+				});
+
+		assertThat(vehicleControlService.getStatus("CAR-001")
+				.state()
+				.climate()
+				.temperature()).isEqualTo(24);
+		assertThat(vehicleControlService.getCommand(first.commandId())
+				.stateVersion()).isEqualTo(first.stateVersion());
+	}
+
+	@Test
+	void canonicalPayloadHashIgnoresObjectFieldOrder() throws Exception {
+		CreateVehicleCommandRequest firstRequest = new CreateVehicleCommandRequest(
+				CommandType.SET_AMBIENT_LIGHT,
+				objectMapper.readTree(
+						"{\"power\":true,\"color\":\"#4A90E2\",\"brightness\":50}"
+				)
+		);
+		CreateVehicleCommandRequest sameSemanticRequest =
+				new CreateVehicleCommandRequest(
+						CommandType.SET_AMBIENT_LIGHT,
+						objectMapper.readTree(
+								"{\"brightness\":50,\"color\":\"#4A90E2\",\"power\":true}"
+						)
+				);
+
+		CommandExecutionResult first = vehicleControlService.executeCommand(
+				"CAR-001",
+				firstRequest,
+				"test-user",
+				"ambient-canonical-key"
+		);
+		CommandExecutionResult second = vehicleControlService.executeCommand(
+				"CAR-001",
+				sameSemanticRequest,
+				"test-user",
+				"ambient-canonical-key"
 		);
 
 		assertThat(second.commandId()).isEqualTo(first.commandId());

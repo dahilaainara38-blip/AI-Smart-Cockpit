@@ -22,6 +22,12 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.UUID;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
 import java.util.regex.Pattern;
 
 @Service
@@ -71,6 +77,7 @@ public class VehicleControlService {
 	) {
 		requireVehicle(vehicleId);
 		validateCommand(request);
+		String payloadHash = idempotencyPayloadHash(request);
 
 		if (idempotencyKey != null && !idempotencyKey.isBlank()) {
 			var existing = commandRepository.findByVehicleIdAndIdempotencyKey(
@@ -78,7 +85,15 @@ public class VehicleControlService {
 					idempotencyKey
 			);
 			if (existing.isPresent()) {
-				return toResult(existing.get());
+				VehicleCommandEntity command = existing.get();
+				if (payloadHash.equals(command.getIdempotencyPayloadHash())) {
+					return toResult(command);
+				}
+				throw new BusinessException(
+						"IDEMPOTENCY_KEY_REUSED",
+						"idempotency key was already used with different parameters",
+						HttpStatus.CONFLICT
+				);
 			}
 		}
 
@@ -89,7 +104,8 @@ public class VehicleControlService {
 				requestedBy,
 				request.commandType(),
 				writeJson(request.parameters()),
-				normalizeIdempotencyKey(idempotencyKey)
+				normalizeIdempotencyKey(idempotencyKey),
+				payloadHash
 		);
 		commandRepository.saveAndFlush(command);
 
@@ -317,6 +333,53 @@ public class VehicleControlService {
 		return idempotencyKey == null || idempotencyKey.isBlank()
 				? null
 				: idempotencyKey;
+	}
+
+	private String idempotencyPayloadHash(CreateVehicleCommandRequest request) {
+		String canonical = request.commandType().name()
+				+ "\n"
+				+ canonicalJson(request.parameters());
+		try {
+			byte[] digest = MessageDigest.getInstance("SHA-256")
+					.digest(canonical.getBytes(StandardCharsets.UTF_8));
+			return HexFormat.of().formatHex(digest);
+		}
+		catch (NoSuchAlgorithmException exception) {
+			throw new IllegalStateException("SHA-256 is not available", exception);
+		}
+	}
+
+	private String canonicalJson(JsonNode node) {
+		if (node == null || node.isNull()) {
+			return "null";
+		}
+		if (node.isObject()) {
+			List<String> fields = new ArrayList<>();
+			node.propertyNames().forEach(fields::add);
+			fields.sort(String::compareTo);
+			StringBuilder result = new StringBuilder("{");
+			for (int index = 0; index < fields.size(); index++) {
+				if (index > 0) {
+					result.append(',');
+				}
+				String field = fields.get(index);
+				result.append(writeJson(field))
+						.append(':')
+						.append(canonicalJson(node.get(field)));
+			}
+			return result.append('}').toString();
+		}
+		if (node.isArray()) {
+			StringBuilder result = new StringBuilder("[");
+			for (int index = 0; index < node.size(); index++) {
+				if (index > 0) {
+					result.append(',');
+				}
+				result.append(canonicalJson(node.get(index)));
+			}
+			return result.append(']').toString();
+		}
+		return node.toString();
 	}
 
 	private String writeJson(Object value) {
