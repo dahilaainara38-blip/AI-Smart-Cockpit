@@ -81,6 +81,7 @@ AI-Smart-Cockpit/
 ├── compose.yml           MySQL 本地开发环境
 ├── .env.example          环境变量模板
 ├── README.md             项目入口说明
+├── versions.md           模块来源、变更和人工审核记录
 ├── 技术细节.md           架构、链路与关键实现
 └── 问题与决策记录.md     问题、方案、解决过程与验证证据
 ```
@@ -264,6 +265,7 @@ LLM_MODEL=deepseek-flash
 - [Agent-架构与工作流.md](docs/Agent-架构与工作流.md)：单 Agent、受控工具和 Java Workflow 边界。
 - [技术细节.md](技术细节.md)：当前架构、分层职责和完整执行链路。
 - [问题与决策记录.md](问题与决策记录.md)：已知问题、技术决策、解决标准和验证证据。
+- [versions.md](versions.md)：逐模块来源、人工审核边界、变更原因和放弃方案。
 
 ## 协作约定
 
