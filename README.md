@@ -243,6 +243,7 @@ LLM_MODEL=deepseek-flash
 
 ## 开发文档
 
+- [赛题-要求与开发进度.md](docs/赛题-要求与开发进度.md)：赛题交付要求、评分对照和持续开发进度。
 - [API.md](docs/API.md)：接口、请求字段与响应示例。
 - [Memory-Service设计方案.md](docs/Memory-Service设计方案.md)：长期记忆、上下文优先级和分阶段升级计划。
 - [Agent-架构与工作流.md](docs/Agent-架构与工作流.md)：单 Agent、受控工具和 Java Workflow 边界。
