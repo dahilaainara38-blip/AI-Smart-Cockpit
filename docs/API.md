@@ -331,3 +331,45 @@ ALIYUN_SAMPLE_RATE=16000
 
 Credentials are read only by the backend. Tokens and complete signed URLs must
 not be logged or returned to the browser.
+
+## Realtime speech recognition
+
+`WS /ws/v1/speech/realtime`
+
+The browser sends mono 16 kHz 16-bit PCM in binary WebSocket frames. JSON text
+frames carry control commands and recognition events.
+
+Server events:
+
+| type | Meaning |
+|---|---|
+| `READY` | Aliyun `TranscriptionStarted`; binary audio may now be sent |
+| `PARTIAL` | Interim recognition text |
+| `SENTENCE` | VAD detected sentence end; `text` is the final sentence |
+| `COMPLETED` | Aliyun processing completed |
+| `ERROR` | Token, connection, protocol, or recognition error |
+
+Control:
+
+```text
+STOP
+```
+
+Send `STOP` after the final binary audio frame. The frontend automatically sends
+it when a `SENTENCE` event arrives, implementing silence-based submission.
+
+Example event:
+
+```json
+{
+  "type": "PARTIAL",
+  "text": "把空调调到",
+  "message": null,
+  "taskId": "640bc797bb684bd69601856513070001",
+  "confidence": null,
+  "index": 1
+}
+```
+
+The backend keeps the AccessKey and temporary NLS token. The browser never
+connects directly to Alibaba Cloud.

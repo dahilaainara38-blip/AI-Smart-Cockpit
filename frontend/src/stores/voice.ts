@@ -1,11 +1,18 @@
 import { computed, ref } from "vue";
 import { defineStore } from "pinia";
+import { synthesizeSpeech } from "../api/speech";
 import {
-  synthesizeSpeech,
-  transcribeAudio,
-} from "../api/speech";
+  connectRealtimeSpeech,
+  type RealtimeSpeechConnection,
+} from "../api/realtimeSpeech";
 
 const TARGET_SAMPLE_RATE = 16_000;
+const MAX_BUFFERED_AUDIO_BYTES = 1_000_000;
+
+export interface CompletedUtterance {
+  id: number;
+  text: string;
+}
 
 export const useVoiceStore = defineStore("voice", () => {
   const recording = ref(false);
@@ -14,6 +21,8 @@ export const useVoiceStore = defineStore("voice", () => {
   const elapsedSeconds = ref(0);
   const error = ref("");
   const lastTranscript = ref("");
+  const partialTranscript = ref("");
+  const completedUtterance = ref<CompletedUtterance | null>(null);
   const transcriptionProvider = ref("");
   const synthesisProvider = ref("");
 
@@ -22,9 +31,13 @@ export const useVoiceStore = defineStore("voice", () => {
   let audioSource: MediaStreamAudioSourceNode | null = null;
   let audioProcessor: ScriptProcessorNode | null = null;
   let silentGain: GainNode | null = null;
-  let audioChunks: Float32Array[] = [];
   let recordingTimer: number | undefined;
   let activeAudio: HTMLAudioElement | null = null;
+  let realtimeConnection: RealtimeSpeechConnection | null = null;
+  let realtimeReady = false;
+  let utteranceFinished = false;
+  let completionSequence = 0;
+  let pendingAudio = new Uint8Array();
 
   const recordingSupported = computed(() =>
     typeof window !== "undefined" &&
@@ -41,11 +54,44 @@ export const useVoiceStore = defineStore("voice", () => {
       return false;
     }
 
+    cancelSpeech();
     error.value = "";
     lastTranscript.value = "";
+    partialTranscript.value = "";
     try {
       microphoneStream = await navigator.mediaDevices.getUserMedia({
         audio: true,
+      });
+      realtimeReady = false;
+      utteranceFinished = false;
+      pendingAudio = new Uint8Array();
+      realtimeConnection = connectRealtimeSpeech({
+        onReady() {
+          realtimeReady = true;
+          flushPendingAudio();
+        },
+        onPartial(text) {
+          partialTranscript.value = text;
+          lastTranscript.value = text;
+        },
+        onSentence(text) {
+          if (text) {
+            partialTranscript.value = text;
+            lastTranscript.value = text;
+            finishUtterance();
+          }
+        },
+        onCompleted(text) {
+          completeUtterance(text || lastTranscript.value);
+        },
+        onError(message) {
+          failRealtime(message);
+        },
+        onUnexpectedClose() {
+          if (!utteranceFinished) {
+            failRealtime("实时语音连接已断开");
+          }
+        },
       });
       const AudioContextConstructor =
         window.AudioContext ??
@@ -61,11 +107,19 @@ export const useVoiceStore = defineStore("voice", () => {
       audioProcessor = audioContext.createScriptProcessor(4096, 1, 1);
       silentGain = audioContext.createGain();
       silentGain.gain.value = 0;
-      audioChunks = [];
       audioProcessor.onaudioprocess = (event) => {
-        audioChunks.push(
-          new Float32Array(event.inputBuffer.getChannelData(0)),
+        const pcm = encodePcm16(
+          resampleChunk(
+            event.inputBuffer.getChannelData(0),
+            audioContext?.sampleRate ?? TARGET_SAMPLE_RATE,
+          ),
         );
+        if (realtimeReady) {
+          realtimeConnection?.sendAudio(pcm);
+        }
+        else {
+          appendPendingAudio(new Uint8Array(pcm));
+        }
       };
       audioSource.connect(audioProcessor);
       audioProcessor.connect(silentGain);
@@ -83,24 +137,12 @@ export const useVoiceStore = defineStore("voice", () => {
     }
   }
 
-  async function stopAndTranscribe(): Promise<string | null> {
-    if (!audioProcessor || !recording.value) {
-      return null;
+  function stopRecording() {
+    if (!recording.value) {
+      return;
     }
+    finishUtterance();
     transcribing.value = true;
-    error.value = "";
-    try {
-      const audio = await stopRecorder();
-      const response = await transcribeAudio(audio);
-      lastTranscript.value = response.transcript;
-      transcriptionProvider.value = response.provider;
-      return response.transcript;
-    } catch (requestError) {
-      error.value = readError(requestError, "语音识别失败，请重新录音");
-      return null;
-    } finally {
-      transcribing.value = false;
-    }
   }
 
   async function speak(text: string) {
@@ -131,6 +173,11 @@ export const useVoiceStore = defineStore("voice", () => {
 
   function cancelRecording() {
     releaseMicrophone();
+    realtimeConnection?.close();
+    realtimeConnection = null;
+    realtimeReady = false;
+    utteranceFinished = false;
+    pendingAudio = new Uint8Array();
     recording.value = false;
     transcribing.value = false;
   }
@@ -142,21 +189,6 @@ export const useVoiceStore = defineStore("voice", () => {
       window.speechSynthesis.cancel();
     }
     speaking.value = false;
-  }
-
-  function stopRecorder(): Promise<Blob> {
-    if (!audioContext) {
-      return Promise.reject(new Error("recorder is not initialized"));
-    }
-    const sourceSampleRate = audioContext.sampleRate;
-    const samples = mergeAudioChunks(audioChunks);
-    releaseMicrophone();
-    if (samples.length === 0) {
-      return Promise.reject(new Error("empty audio recording"));
-    }
-    const resampled = resample(samples, sourceSampleRate, TARGET_SAMPLE_RATE);
-    const wav = encodeWav(resampled, TARGET_SAMPLE_RATE);
-    return Promise.resolve(new Blob([wav], { type: "audio/wav" }));
   }
 
   function releaseMicrophone() {
@@ -174,8 +206,70 @@ export const useVoiceStore = defineStore("voice", () => {
     microphoneStream = null;
     void audioContext?.close().catch(() => undefined);
     audioContext = null;
-    audioChunks = [];
     recording.value = false;
+  }
+
+  function finishUtterance() {
+    if (utteranceFinished) {
+      return;
+    }
+    utteranceFinished = true;
+    transcribing.value = true;
+    releaseMicrophone();
+    realtimeConnection?.stop();
+  }
+
+  function completeUtterance(text: string) {
+    if (!text.trim()) {
+      failRealtime("没有识别到语音，请重新录入");
+      return;
+    }
+    transcriptionProvider.value = "ALIYUN_REALTIME";
+    lastTranscript.value = text;
+    partialTranscript.value = text;
+    completedUtterance.value = {
+      id: ++completionSequence,
+      text,
+    };
+    transcribing.value = false;
+    realtimeReady = false;
+    pendingAudio = new Uint8Array();
+    realtimeConnection?.close();
+    realtimeConnection = null;
+  }
+
+  function failRealtime(message: string) {
+    utteranceFinished = true;
+    error.value = message;
+    transcribing.value = false;
+    realtimeReady = false;
+    pendingAudio = new Uint8Array();
+    releaseMicrophone();
+    realtimeConnection?.close();
+    realtimeConnection = null;
+  }
+
+  function appendPendingAudio(chunk: Uint8Array) {
+    if (pendingAudio.length + chunk.length > MAX_BUFFERED_AUDIO_BYTES) {
+      pendingAudio = new Uint8Array();
+      return;
+    }
+    const merged = new Uint8Array(pendingAudio.length + chunk.length);
+    merged.set(pendingAudio);
+    merged.set(chunk, pendingAudio.length);
+    pendingAudio = merged;
+  }
+
+  function flushPendingAudio() {
+    if (!realtimeReady || pendingAudio.length === 0) {
+      return;
+    }
+    const audio = pendingAudio.buffer.slice(
+      pendingAudio.byteOffset,
+      pendingAudio.byteOffset + pendingAudio.byteLength,
+    );
+    pendingAudio = new Uint8Array();
+    realtimeConnection?.sendAudio(audio);
   }
 
   function playBrowserSpeech(text: string) {
@@ -242,11 +336,13 @@ export const useVoiceStore = defineStore("voice", () => {
     elapsedSeconds,
     error,
     lastTranscript,
+    partialTranscript,
+    completedUtterance,
     transcriptionProvider,
     synthesisProvider,
     recordingSupported,
     startRecording,
-    stopAndTranscribe,
+    stopRecording,
     speak,
     cancelRecording,
     cancelSpeech,
@@ -272,26 +368,14 @@ function readError(error: unknown, fallback: string): string {
   return fallback;
 }
 
-function mergeAudioChunks(chunks: Float32Array[]): Float32Array {
-  const totalLength = chunks.reduce((total, chunk) => total + chunk.length, 0);
-  const merged = new Float32Array(totalLength);
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return merged;
-}
-
-function resample(
+function resampleChunk(
   samples: Float32Array,
   sourceRate: number,
-  targetRate: number,
 ): Float32Array {
-  if (sourceRate === targetRate || samples.length === 0) {
+  if (sourceRate === TARGET_SAMPLE_RATE || samples.length === 0) {
     return samples;
   }
-  const ratio = sourceRate / targetRate;
+  const ratio = sourceRate / TARGET_SAMPLE_RATE;
   const outputLength = Math.max(1, Math.round(samples.length / ratio));
   const output = new Float32Array(outputLength);
   for (let index = 0; index < outputLength; index += 1) {
@@ -305,23 +389,10 @@ function resample(
   return output;
 }
 
-function encodeWav(samples: Float32Array, sampleRate: number): ArrayBuffer {
-  const buffer = new ArrayBuffer(44 + samples.length * 2);
+function encodePcm16(samples: Float32Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(samples.length * 2);
   const view = new DataView(buffer);
-  writeAscii(view, 0, "RIFF");
-  view.setUint32(4, 36 + samples.length * 2, true);
-  writeAscii(view, 8, "WAVE");
-  writeAscii(view, 12, "fmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  writeAscii(view, 36, "data");
-  view.setUint32(40, samples.length * 2, true);
-  let offset = 44;
+  let offset = 0;
   for (const sample of samples) {
     const value = Math.max(-1, Math.min(1, sample));
     view.setInt16(
@@ -332,10 +403,4 @@ function encodeWav(samples: Float32Array, sampleRate: number): ArrayBuffer {
     offset += 2;
   }
   return buffer;
-}
-
-function writeAscii(view: DataView, offset: number, text: string) {
-  for (let index = 0; index < text.length; index += 1) {
-    view.setUint8(offset + index, text.charCodeAt(index));
-  }
 }

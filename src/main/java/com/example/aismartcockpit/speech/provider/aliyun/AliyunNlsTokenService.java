@@ -206,7 +206,7 @@ public class AliyunNlsTokenService {
 		return endpoint.endsWith("/") ? endpoint : endpoint + "/";
 	}
 
-	static String percentEncode(String value) {
+	public static String percentEncode(String value) {
 		return URLEncoder.encode(value, StandardCharsets.UTF_8)
 				.replace("+", "%20")
 				.replace("*", "%2A")

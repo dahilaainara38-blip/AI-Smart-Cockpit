@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount } from "vue";
+import { computed, onBeforeUnmount, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useVoiceStore } from "../../stores/voice";
 
@@ -15,13 +15,16 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
+  partial: [text: string];
   transcript: [text: string];
 }>();
 
 const voiceStore = useVoiceStore();
 const {
   elapsedSeconds,
+  completedUtterance,
   error,
+  partialTranscript,
   recording,
   recordingSupported,
   speaking,
@@ -30,12 +33,12 @@ const {
 
 const label = computed(() => {
   if (transcribing.value) {
-    return "正在识别";
+    return "正在完成实时识别";
   }
   if (recording.value) {
-    return `停止录音，已录制 ${elapsedSeconds.value} 秒`;
+    return `正在聆听，已录制 ${elapsedSeconds.value} 秒`;
   }
-  return "语音输入";
+  return "实时语音输入";
 });
 
 async function toggleRecording() {
@@ -43,14 +46,24 @@ async function toggleRecording() {
     return;
   }
   if (!recording.value) {
+    voiceStore.cancelSpeech();
     await voiceStore.startRecording();
     return;
   }
-  const transcript = await voiceStore.stopAndTranscribe();
-  if (transcript) {
-    emit("transcript", transcript);
-  }
+  voiceStore.stopRecording();
 }
+
+watch(partialTranscript, (text) => {
+  if (text) {
+    emit("partial", text);
+  }
+});
+
+watch(completedUtterance, (utterance, previous) => {
+  if (utterance && utterance.id !== previous?.id) {
+    emit("transcript", utterance.text);
+  }
+});
 
 onBeforeUnmount(() => {
   if (recording.value) {

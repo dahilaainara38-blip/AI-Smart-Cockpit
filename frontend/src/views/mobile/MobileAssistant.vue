@@ -65,6 +65,12 @@ async function submitMessage(text = input.value) {
 function acceptVoiceTranscript(transcript: string) {
   input.value = transcript;
   inputWasVoice.value = true;
+  void nextTick().then(() => submitMessage());
+}
+
+function acceptVoicePartial(transcript: string) {
+  input.value = transcript;
+  inputWasVoice.value = true;
 }
 
 function markTypedInput() {
@@ -174,6 +180,7 @@ function markTypedInput() {
         />
         <VoiceMicButton
           :disabled="pending"
+          @partial="acceptVoicePartial"
           @transcript="acceptVoiceTranscript"
         />
         <button type="submit" :disabled="pending || !input.trim()">
