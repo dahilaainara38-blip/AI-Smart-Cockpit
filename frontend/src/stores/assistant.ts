@@ -1,6 +1,7 @@
 import { ref } from "vue";
 import { defineStore } from "pinia";
 import { sendAssistantTurn } from "../api/assistant";
+import type { DomainCard } from "../types/vehicle";
 
 export interface AssistantMessage {
   id: string;
@@ -14,8 +15,11 @@ export interface AssistantMessage {
     | "DEEPSEEK_TOOL_CALL"
     | "DEEPSEEK_DYNAMIC"
     | "DEEPSEEK_TOOL_CONFIRMATION"
-    | "CONFIRMATION";
+    | "CONFIRMATION"
+    | "DOMAIN_WORKFLOW";
   commandCount?: number;
+  spokenText?: string;
+  cards?: DomainCard[];
 }
 
 export const useAssistantStore = defineStore("assistant", () => {
@@ -31,6 +35,7 @@ export const useAssistantStore = defineStore("assistant", () => {
     | "DEEPSEEK_DYNAMIC"
     | "DEEPSEEK_TOOL_CONFIRMATION"
     | "CONFIRMATION"
+    | "DOMAIN_WORKFLOW"
   >("RULE_BASED");
   const sessionState = ref<"IDLE" | "AWAITING_CONFIRMATION">("IDLE");
 
@@ -63,6 +68,8 @@ export const useAssistantStore = defineStore("assistant", () => {
         toolName: response.toolName ?? undefined,
         interpreter: response.interpreter,
         commandCount: response.commands.length,
+        spokenText: response.spokenText,
+        cards: response.cards,
       });
       return response;
     } catch (requestError) {

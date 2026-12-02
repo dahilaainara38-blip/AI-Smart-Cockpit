@@ -249,4 +249,45 @@ class VehicleControlServiceTests {
 		assertThat(ambient.state().ambientLight().brightness()).isEqualTo(70);
 		assertThat(doors.state().doors().locked()).isFalse();
 	}
+
+	@Test
+	void supportsVolumeClimateModeAndMockMediaCommands() throws Exception {
+		CommandExecutionResult volume = vehicleControlService.executeCommand(
+				"CAR-001",
+				new CreateVehicleCommandRequest(
+						CommandType.SET_VOLUME,
+						objectMapper.readTree(
+								"{\"volume\":42,\"muted\":false}"
+						)
+				),
+				"test-user",
+				"volume-command"
+		);
+		CommandExecutionResult mode = vehicleControlService.executeCommand(
+				"CAR-001",
+				new CreateVehicleCommandRequest(
+						CommandType.SET_CLIMATE_MODE,
+						objectMapper.readTree("{\"mode\":\"DRY\"}")
+				),
+				"test-user",
+				"mode-command"
+		);
+		CommandExecutionResult media = vehicleControlService.executeCommand(
+				"CAR-001",
+				new CreateVehicleCommandRequest(
+						CommandType.SET_MEDIA_PLAYBACK,
+						objectMapper.readTree(
+								"{\"playing\":true,\"track\":\"城市夜航\","
+										+ "\"artist\":\"林间电台\"}"
+						)
+				),
+				"test-user",
+				"media-command"
+		);
+
+		assertThat(volume.state().audio().volume()).isEqualTo(42);
+		assertThat(mode.state().climate().mode()).isEqualTo("DRY");
+		assertThat(media.state().audio().playing()).isTrue();
+		assertThat(media.state().audio().track()).isEqualTo("城市夜航");
+	}
 }

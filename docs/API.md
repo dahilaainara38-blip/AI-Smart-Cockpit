@@ -62,6 +62,9 @@ Additional white-listed command types:
 | `SET_WINDOW_POSITION` | `position` and `percent` 0–100 |
 | `SET_AMBIENT_LIGHT` | combination of `power`, hex `color`, `brightness` 0–100 |
 | `SET_DOOR_LOCK` | `locked` boolean |
+| `SET_CLIMATE_MODE` | `mode`: `AUTO`, `COOL`, `HEAT`, `DRY`, `FAN` |
+| `SET_VOLUME` | combination of `volume` 0–100 and `muted` boolean |
+| `SET_MEDIA_PLAYBACK` | `playing`, mock `track`, mock `artist` |
 
 Successful response data:
 
@@ -164,6 +167,7 @@ Response data:
 {
   "sessionId": "SES-...",
   "reply": "空调已设置为24摄氏度。",
+  "spokenText": "空调已设置为24摄氏度。",
   "interpreter": "RULE_BASED",
   "intent": {
     "type": "EXECUTE_VEHICLE_ACTIONS",
@@ -181,6 +185,7 @@ Response data:
   "toolName": "set_climate_temperature",
   "command": {},
   "commands": [],
+  "cards": [],
   "sessionState": "AWAITING_CONFIRMATION"
 }
 ```
@@ -199,6 +204,23 @@ For dynamic inspection requests, `interpreter` can also be:
 - `DEEPSEEK_TOOL_CALL`: read-only Spring AI tools were called before planning.
 - `DEEPSEEK_DYNAMIC`: dynamic planning completed without a read-only tool call.
 - `DEEPSEEK_TOOL_CONFIRMATION`: Spring AI paused write tool calls before execution.
+- `DOMAIN_WORKFLOW`: Java queried a Mock domain and made any conditional decision
+  without asking the language model to control the vehicle.
+
+Cross-domain requests can return business cards and ordered domain/vehicle tool
+calls. For example:
+
+```text
+看看目的地天气，如果下雨就不放音乐了，空调开除湿
+  → get_weather
+  → set_media_playback(playing=false)
+  → set_climate_mode(mode=DRY)
+```
+
+Weather and restaurant are read-only Mock services. Their outputs use the
+structured `cards` field with `WEATHER`, `MUSIC` or `RESTAURANTS` card types.
+Volume and media playback are real commands in the same vehicle audit,
+idempotency and WebSocket synchronization chain as other vehicle controls.
 
 An indirect request returns `PROPOSE_CLIMATE_TEMPERATURE` and
 `sessionState=AWAITING_CONFIRMATION` without creating a vehicle command. Send
@@ -421,11 +443,13 @@ Supported fault types:
 Response fields include:
 
 - `reply`
+- `spokenText`
 - ordered `toolCalls`
 - `llmCallCount`
 - actual input/output token counts
 - every model call and its complete messages
 - configured fault injection results
+- structured `cards` for weather, music and restaurants
 - current vehicle state
 - total duration and `turnId`
 

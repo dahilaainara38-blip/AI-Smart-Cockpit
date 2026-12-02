@@ -32,6 +32,14 @@ export interface AmbientLightState {
   brightness: number;
 }
 
+export interface AudioState {
+  volume: number;
+  muted: boolean;
+  playing: boolean;
+  track: string;
+  artist: string;
+}
+
 export interface VehicleState {
   vehicleId: string;
   online: boolean;
@@ -43,6 +51,7 @@ export interface VehicleState {
   doors: DoorState;
   windows: WindowState;
   ambientLight: AmbientLightState;
+  audio: AudioState;
 }
 
 export interface VehicleStatusResponse {
@@ -56,7 +65,10 @@ export type CommandType =
   | "SET_SEAT_VENTILATION"
   | "SET_WINDOW_POSITION"
   | "SET_AMBIENT_LIGHT"
-  | "SET_DOOR_LOCK";
+  | "SET_DOOR_LOCK"
+  | "SET_CLIMATE_MODE"
+  | "SET_VOLUME"
+  | "SET_MEDIA_PLAYBACK";
 
 export interface CommandExecutionResult {
   commandId: string;
@@ -91,6 +103,7 @@ export interface AgentIntent {
     | "PROPOSE_CLIMATE_TEMPERATURE"
     | "EXECUTE_VEHICLE_ACTIONS"
     | "PROPOSE_VEHICLE_ACTIONS"
+    | "DOMAIN_QUERY"
     | "UNSUPPORTED";
   targetTemperature: number | null;
   relativeDelta: number | null;
@@ -100,6 +113,7 @@ export interface AgentIntent {
 export interface AssistantTurnResponse {
   sessionId: string;
   reply: string;
+  spokenText: string;
   interpreter:
     | "RULE_BASED"
     | "LLM"
@@ -112,5 +126,19 @@ export interface AssistantTurnResponse {
   toolName: string | null;
   command: CommandExecutionResult | null;
   commands: CommandExecutionResult[];
+  cards: DomainCard[];
   sessionState: "IDLE" | "AWAITING_CONFIRMATION";
+}
+
+export interface DomainCardItem {
+  label: string;
+  value: string;
+}
+
+export interface DomainCard {
+  type: "WEATHER" | "MUSIC" | "RESTAURANTS";
+  title: string;
+  status: string;
+  summary: string;
+  items: DomainCardItem[];
 }

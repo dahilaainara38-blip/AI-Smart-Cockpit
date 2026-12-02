@@ -4,8 +4,8 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | 第二阶段写 Tool Calling 确认已实现 |
-| 当前模式 | 单 Agent + 结构化动作 + Java Workflow |
+| 状态 | 第二阶段确认与 S1 跨域 Workflow 已实现 |
+| 当前模式 | 单 Agent + Mock 域服务 + 结构化动作 + Java Workflow |
 | 后续模式 | 按需接入 Spring AI ToolCallingAdvisor |
 
 ## 2. 核心决策
@@ -45,6 +45,7 @@ Request Router
 | 把空调调到24度 | 单工具结构化动作 |
 | 我有点热 | 模型提出动作，等待用户确认 |
 | 调到24度并打开座椅通风 | 有序动作计划 + Java Workflow |
+| 看看天气，下雨就开除湿 | Mock 域查询 + Java 条件分支 + 车辆动作 |
 
 ## 5. 工具规则
 
@@ -57,7 +58,21 @@ set_seat_ventilation
 set_window_position
 set_ambient_light
 set_door_lock
+set_climate_mode
+set_volume
+set_media_playback
 ```
+
+只读 Mock 域包括：
+
+```text
+get_weather
+search_music
+find_restaurants
+```
+
+天气、音乐和餐厅使用确定性 Mock 数据。只读域调用会进入评测工具顺序，但不会
+创建车辆命令；音量、媒体播放和空调模式会进入统一车辆审计链路。
 
 工具的职责只有参数转换和调用 `VehicleControlService`。工具不能直接修改数据库，
 不能生成 SQL，不能接受模型传入的用户身份或车辆权限。
@@ -81,6 +96,23 @@ set_door_lock
 - 模型不能自行声称设备执行成功。
 - 不明确或敏感操作先询问用户。
 - 超过步数、超时或参数非法时停止执行。
+
+S1 条件流程：
+
+```text
+用户输入
+  → CrossDomainOrchestrator
+  → MockWeatherService
+  → Java 判断 rainExpected
+  → 选择条件分支
+  → AssistantService 校验动作
+  → VehicleToolRegistry 串行执行
+  → AssistantTurnResponse.cards
+  → WebSocket 状态同步
+```
+
+模型不决定天气条件是否成立。天气结果和条件比较全部在 Java 内完成，模型也不能
+直接声称设备操作成功。
 
 ## 7. 工具确认
 

@@ -72,4 +72,31 @@ class EvaluationServiceTests {
 				.isEqualTo("TOOL_ERROR");
 		assertThat(response.reply()).contains("失败");
 	}
+
+	@Test
+	void crossDomainConditionRecordsReadAndWriteToolsInOrder() {
+		var response = evaluationService.handleTurn(new EvalTurnRequest(
+				"看看目的地天气，如果下雨就不放音乐了，空调开除湿",
+				"RUN-EVAL-CROSS-DOMAIN",
+				null,
+				List.of(),
+				null
+		));
+
+		assertThat(response.status()).isEqualTo("SUCCEEDED");
+		assertThat(response.interpreter()).isEqualTo("DOMAIN_WORKFLOW");
+		assertThat(response.llmCallCount()).isZero();
+		assertThat(response.toolCalls()).extracting("name")
+				.containsExactly(
+						"get_weather",
+						"set_media_playback",
+						"set_climate_mode"
+				);
+		assertThat(response.toolCalls())
+				.allMatch(call -> "SUCCEEDED".equals(call.status()));
+		assertThat(response.cards()).extracting("type")
+				.contains("WEATHER", "MUSIC");
+		assertThat(response.vehicle().state().climate().mode())
+				.isEqualTo("DRY");
+	}
 }

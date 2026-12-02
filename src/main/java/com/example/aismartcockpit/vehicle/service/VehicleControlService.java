@@ -35,6 +35,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 @Service
@@ -43,6 +44,13 @@ public class VehicleControlService {
 	private static final int MIN_TEMPERATURE = 16;
 	private static final int MAX_TEMPERATURE = 30;
 	private static final Pattern HEX_COLOR = Pattern.compile("^#[0-9A-Fa-f]{6}$");
+	private static final Set<String> CLIMATE_MODES = Set.of(
+			"AUTO",
+			"COOL",
+			"HEAT",
+			"DRY",
+			"FAN"
+	);
 
 	private final VehicleRepository vehicleRepository;
 	private final VehicleCommandRepository commandRepository;
@@ -282,6 +290,11 @@ public class VehicleControlService {
 			);
 			case SET_AMBIENT_LIGHT -> validateAmbientLight(request.parameters());
 			case SET_DOOR_LOCK -> validateDoorLock(request.parameters());
+			case SET_CLIMATE_MODE -> validateClimateMode(request.parameters());
+			case SET_VOLUME -> validateVolume(request.parameters());
+			case SET_MEDIA_PLAYBACK -> validateMediaPlayback(
+					request.parameters()
+			);
 			default -> throw unsupportedCommand(request.commandType());
 		}
 	}
@@ -412,6 +425,77 @@ public class VehicleControlService {
 			throw new BusinessException(
 					"INVALID_DOOR_LOCK",
 					"parameters.locked must be a boolean",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+	}
+
+	private void validateClimateMode(JsonNode parameters) {
+		JsonNode mode = parameters.get("mode");
+		if (mode == null
+				|| !mode.isString()
+				|| !CLIMATE_MODES.contains(mode.asString())) {
+			throw new BusinessException(
+					"INVALID_CLIMATE_MODE",
+					"climate mode must be AUTO, COOL, HEAT, DRY or FAN",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+	}
+
+	private void validateVolume(JsonNode parameters) {
+		JsonNode volume = parameters.get("volume");
+		JsonNode muted = parameters.get("muted");
+		if (volume == null && muted == null) {
+			throw new BusinessException(
+					"INVALID_VOLUME",
+					"at least one of volume or muted is required",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+		if (volume != null
+				&& (!volume.isIntegralNumber()
+						|| volume.asInt() < 0
+						|| volume.asInt() > 100)) {
+			throw new BusinessException(
+					"INVALID_VOLUME",
+					"volume must be between 0 and 100",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+		if (muted != null && !muted.isBoolean()) {
+			throw new BusinessException(
+					"INVALID_VOLUME",
+					"muted must be a boolean",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+	}
+
+	private void validateMediaPlayback(JsonNode parameters) {
+		JsonNode playing = parameters.get("playing");
+		if (playing == null || !playing.isBoolean()) {
+			throw new BusinessException(
+					"INVALID_MEDIA_PLAYBACK",
+					"parameters.playing must be a boolean",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+		JsonNode track = parameters.get("track");
+		JsonNode artist = parameters.get("artist");
+		if (track != null
+				&& (!track.isString() || track.asString().length() > 128)) {
+			throw new BusinessException(
+					"INVALID_MEDIA_PLAYBACK",
+					"track must be a string with at most 128 characters",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+		if (artist != null
+				&& (!artist.isString() || artist.asString().length() > 128)) {
+			throw new BusinessException(
+					"INVALID_MEDIA_PLAYBACK",
+					"artist must be a string with at most 128 characters",
 					HttpStatus.BAD_REQUEST
 			);
 		}

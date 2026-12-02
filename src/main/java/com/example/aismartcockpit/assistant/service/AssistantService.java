@@ -23,6 +23,9 @@ import com.example.aismartcockpit.assistant.tool.VehicleToolRegistry;
 import com.example.aismartcockpit.command.model.CommandExecutionResult;
 import com.example.aismartcockpit.command.model.CommandStatus;
 import com.example.aismartcockpit.common.error.BusinessException;
+import com.example.aismartcockpit.domain.model.DomainCard;
+import com.example.aismartcockpit.domain.model.DomainOutcome;
+import com.example.aismartcockpit.domain.service.CrossDomainOrchestrator;
 import com.example.aismartcockpit.vehicle.service.VehicleControlService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,11 +52,13 @@ public class AssistantService {
 	private static final String VEHICLE_ID = "CAR-001";
 	private static final String CLIMATE_TOOL = "set_climate_temperature";
 	private static final String WORKFLOW_TOOL = "vehicle_workflow";
+	private static final String VOLUME_TOOL = "set_volume";
 	private static final int MAX_ACTIONS = 5;
 	private static final Duration PENDING_TTL = Duration.ofMinutes(2);
 
 	private final IntentInterpreter intentInterpreter;
 	private final ConfirmationInterpreter confirmationInterpreter;
+	private final CrossDomainOrchestrator crossDomainOrchestrator;
 	private final AgentRequestRouter requestRouter;
 	private final ObjectProvider<DynamicVehicleInspectionAgent> dynamicAgentProvider;
 	private final VehicleControlService vehicleControlService;
@@ -66,6 +71,7 @@ public class AssistantService {
 	public AssistantService(
 			IntentInterpreter intentInterpreter,
 			ConfirmationInterpreter confirmationInterpreter,
+			CrossDomainOrchestrator crossDomainOrchestrator,
 			AgentRequestRouter requestRouter,
 			ObjectProvider<DynamicVehicleInspectionAgent> dynamicAgentProvider,
 			VehicleControlService vehicleControlService,
@@ -77,6 +83,7 @@ public class AssistantService {
 	) {
 		this.intentInterpreter = intentInterpreter;
 		this.confirmationInterpreter = confirmationInterpreter;
+		this.crossDomainOrchestrator = crossDomainOrchestrator;
 		this.requestRouter = requestRouter;
 		this.dynamicAgentProvider = dynamicAgentProvider;
 		this.vehicleControlService = vehicleControlService;
@@ -151,6 +158,48 @@ public class AssistantService {
 				context.getPendingTool(),
 				readPendingParameters(context.getPendingParametersJson())
 		);
+		DomainOutcome domainOutcome =
+				crossDomainOrchestrator.route(interpretationContext);
+		if (domainOutcome.handled()) {
+			if (domainOutcome.actions().isEmpty()) {
+				return finishTurn(
+						session,
+						context,
+						domainOutcome.reply(),
+						domainOutcome.spokenText(),
+						"DOMAIN_WORKFLOW",
+						AgentIntent.domainQuery(),
+						null,
+						null,
+						List.of(),
+						domainOutcome.cards()
+				);
+			}
+			AgentIntent domainIntent =
+					AgentIntent.executeActions(domainOutcome.actions());
+			if (domainOutcome.requiresConfirmation()) {
+				return proposePlan(
+						session,
+						context,
+						domainOutcome.actions(),
+						currentTemperature,
+						"DOMAIN_WORKFLOW",
+						domainIntent
+				);
+			}
+			return executePlan(
+					session,
+					context,
+					domainOutcome.actions(),
+					currentTemperature,
+					"DOMAIN_WORKFLOW",
+					domainIntent,
+					idempotencyKey,
+					domainOutcome.reply(),
+					domainOutcome.spokenText(),
+					domainOutcome.cards()
+			);
+		}
 		InterpretationResult interpretation = interpret(
 				message,
 				interpretationContext,
@@ -256,6 +305,32 @@ public class AssistantService {
 			AgentIntent intent,
 			String idempotencyKey
 	) {
+		return executePlan(
+				session,
+				context,
+				requestedActions,
+				currentTemperature,
+				source,
+				intent,
+				idempotencyKey,
+				null,
+				null,
+				List.of()
+		);
+	}
+
+	private AssistantTurnResponse executePlan(
+			AssistantSessionEntity session,
+			AssistantSessionContextEntity context,
+			List<AgentAction> requestedActions,
+			int currentTemperature,
+			String source,
+			AgentIntent intent,
+			String idempotencyKey,
+			String replyOverride,
+			String spokenTextOverride,
+			List<DomainCard> cards
+	) {
 		List<AgentAction> actions;
 		try {
 			actions = resolveAndValidateActions(requestedActions, currentTemperature);
@@ -265,11 +340,13 @@ public class AssistantService {
 					session,
 					context,
 					exception.getMessage(),
+					exception.getMessage(),
 					source,
 					intent,
 					null,
 					null,
-					List.of()
+					List.of(),
+					cards
 			);
 		}
 
@@ -292,16 +369,24 @@ public class AssistantService {
 		String toolName = actions.size() == 1
 				? actions.get(0).tool()
 				: WORKFLOW_TOOL;
+		String reply = replyOverride == null
+				? buildPlanReply(actions, commands)
+				: buildDomainPlanReply(replyOverride, commands);
+		String spokenText = spokenTextOverride == null
+				? reply
+				: buildDomainPlanReply(spokenTextOverride, commands);
 
 		return finishTurn(
 				session,
 				context,
-				buildPlanReply(actions, commands),
+				reply,
+				spokenText,
 				source,
 				intent,
 				toolName,
 				lastCommand,
-				commands
+				commands,
+				cards
 		);
 	}
 
@@ -442,6 +527,23 @@ public class AssistantService {
 	}
 
 	private AgentAction resolveAction(AgentAction action, int currentTemperature) {
+		if (VOLUME_TOOL.equals(action.tool())) {
+			JsonNode parameters = action.parameters();
+			JsonNode delta = parameters.get("delta");
+			if (delta == null || !delta.isIntegralNumber()) {
+				return action;
+			}
+			int targetVolume = Math.max(
+					0,
+					Math.min(100, currentVolume() + delta.asInt())
+			);
+			return new AgentAction(
+					VOLUME_TOOL,
+					objectMapper.createObjectNode()
+							.put("volume", targetVolume)
+							.put("muted", false)
+			);
+		}
 		if (!CLIMATE_TOOL.equals(action.tool())) {
 			return action;
 		}
@@ -470,6 +572,32 @@ public class AssistantService {
 			CommandExecutionResult command,
 			List<CommandExecutionResult> commands
 	) {
+		return finishTurn(
+				session,
+				context,
+				reply,
+				reply,
+				source,
+				intent,
+				toolName,
+				command,
+				commands,
+				List.of()
+		);
+	}
+
+	private AssistantTurnResponse finishTurn(
+			AssistantSessionEntity session,
+			AssistantSessionContextEntity context,
+			String reply,
+			String spokenText,
+			String source,
+			AgentIntent intent,
+			String toolName,
+			CommandExecutionResult command,
+			List<CommandExecutionResult> commands,
+			List<DomainCard> cards
+	) {
 		messageRepository.saveAndFlush(new AssistantMessageEntity(
 				session.getId(),
 				"ASSISTANT",
@@ -481,11 +609,13 @@ public class AssistantService {
 		return new AssistantTurnResponse(
 				session.getId(),
 				reply,
+				spokenText,
 				source,
 				intent,
 				toolName,
 				command,
 				commands,
+				cards,
 				context.getState().name()
 		);
 	}
@@ -567,6 +697,13 @@ public class AssistantService {
 				.temperature();
 	}
 
+	private int currentVolume() {
+		return vehicleControlService.getStatus(VEHICLE_ID)
+				.state()
+				.audio()
+				.volume();
+	}
+
 	private int resolveTemperature(AgentIntent intent, int currentTemperature) {
 		if (intent.targetTemperature() != null) {
 			return intent.targetTemperature();
@@ -601,6 +738,19 @@ public class AssistantService {
 				+ failed + "项失败。";
 	}
 
+	private String buildDomainPlanReply(
+			String baseReply,
+			List<CommandExecutionResult> commands
+	) {
+		long failed = commands.stream()
+				.filter(command -> command.status() != CommandStatus.SUCCEEDED)
+				.count();
+		if (failed == 0) {
+			return baseReply;
+		}
+		return baseReply + " 有" + failed + "项车辆操作执行失败。";
+	}
+
 	private String buildConfirmationQuestion(List<AgentAction> actions) {
 		if (actions.size() == 1) {
 			return "要帮您" + describeAction(actions.get(0), false) + "吗？";
@@ -624,7 +774,25 @@ public class AssistantService {
 					+ (parameters.path("power").asBoolean() ? "打开" : "关闭");
 			case "set_door_lock" -> prefix + "把车门"
 					+ (parameters.path("locked").asBoolean() ? "锁定" : "解锁");
+			case "set_climate_mode" -> prefix + "把空调切换到"
+					+ climateModeLabel(parameters.path("mode").asString());
+			case "set_volume" -> prefix + "把音量设置为"
+					+ parameters.path("volume").asInt() + "%";
+			case "set_media_playback" -> prefix
+					+ (parameters.path("playing").asBoolean()
+							? "开始播放音乐"
+							: "暂停音乐");
 			default -> prefix + "完成车辆操作";
+		};
+	}
+
+	private String climateModeLabel(String mode) {
+		return switch (mode) {
+			case "DRY" -> "除湿模式";
+			case "COOL" -> "制冷模式";
+			case "HEAT" -> "制热模式";
+			case "FAN" -> "送风模式";
+			default -> "自动模式";
 		};
 	}
 

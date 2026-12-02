@@ -13,10 +13,13 @@ const MAX_TEMPERATURE = 30;
 
 const vehicleStore = useVehicleStore();
 const { commandPending, state } = storeToRefs(vehicleStore);
-const activePanel = ref<"climate" | "cabin" | "security">("climate");
+const activePanel = ref<"climate" | "cabin" | "media" | "security">(
+  "climate",
+);
 const selectedTemperature = ref(24);
 const windowPercent = ref(0);
 const brightness = ref(40);
+const volume = ref(35);
 const unlockArmed = ref(false);
 let unlockTimer: number | undefined;
 
@@ -45,6 +48,16 @@ watch(
   (value) => {
     if (typeof value === "number") {
       brightness.value = value;
+    }
+  },
+  { immediate: true },
+);
+
+watch(
+  () => state.value?.audio.volume,
+  (value) => {
+    if (typeof value === "number") {
+      volume.value = value;
     }
   },
   { immediate: true },
@@ -118,6 +131,28 @@ async function applyAmbientBrightness() {
   });
 }
 
+async function applyVolume() {
+  await vehicleStore.sendCommand("SET_VOLUME", {
+    volume: volume.value,
+    muted: false,
+  });
+}
+
+async function toggleMute() {
+  await vehicleStore.sendCommand("SET_VOLUME", {
+    muted: !(state.value?.audio.muted ?? false),
+  });
+}
+
+async function togglePlayback() {
+  const audio = state.value?.audio;
+  await vehicleStore.sendCommand("SET_MEDIA_PLAYBACK", {
+    playing: !(audio?.playing ?? false),
+    track: audio?.track || "城市夜航",
+    artist: audio?.artist || "林间电台",
+  });
+}
+
 async function toggleDoorLock() {
   if (!state.value || commandPending.value) {
     return;
@@ -177,6 +212,15 @@ onBeforeUnmount(() => {
         @click="activePanel = 'cabin'"
       >
         座舱
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activePanel === 'media'"
+        :class="{ active: activePanel === 'media' }"
+        @click="activePanel = 'media'"
+      >
+        音频
       </button>
       <button
         type="button"
@@ -354,6 +398,63 @@ onBeforeUnmount(() => {
       </article>
     </section>
 
+    <section v-else-if="activePanel === 'media'" class="control-stack">
+      <article class="control-card">
+        <div class="card-heading">
+          <span>座舱音量</span>
+          <small>{{ state?.audio.muted ? "已静音" : `${volume}%` }}</small>
+        </div>
+        <input
+          v-model.number="volume"
+          class="mobile-range"
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          aria-label="座舱音量"
+        />
+        <div class="media-actions">
+          <button
+            class="primary-action"
+            type="button"
+            :disabled="commandPending || volume === state?.audio.volume"
+            @click="applyVolume"
+          >
+            应用音量
+          </button>
+          <button
+            class="primary-action"
+            type="button"
+            :disabled="commandPending"
+            @click="toggleMute"
+          >
+            {{ state?.audio.muted ? "取消静音" : "静音" }}
+          </button>
+        </div>
+      </article>
+
+      <article class="control-card">
+        <div class="card-heading">
+          <span>Mock 车载音乐</span>
+          <small>{{ state?.audio.playing ? "PLAYING" : "PAUSED" }}</small>
+        </div>
+        <strong class="media-track">
+          {{ state?.audio.track || "城市夜航" }}
+        </strong>
+        <small class="media-artist">
+          {{ state?.audio.artist || "林间电台" }}
+        </small>
+        <button
+          class="primary-action"
+          type="button"
+          :disabled="commandPending"
+          @click="togglePlayback"
+        >
+          {{ state?.audio.playing ? "暂停播放" : "播放推荐音乐" }}
+        </button>
+      </article>
+    </section>
+
     <section v-else class="control-stack">
       <article class="security-hero">
         <div class="security-symbol" :class="{ unlocked: !state?.doors.locked }">
@@ -455,7 +556,7 @@ onBeforeUnmount(() => {
 
 .panel-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   padding: 4px;
   border: 1px solid var(--mobile-line);
   border-radius: 15px;
@@ -476,6 +577,28 @@ onBeforeUnmount(() => {
   background: var(--mobile-raised);
   color: var(--mobile-ink);
   box-shadow: inset 0 0 0 1px var(--mobile-line);
+}
+
+.media-actions {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 8px;
+}
+
+.media-track {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 400;
+  letter-spacing: -0.035em;
+}
+
+.media-artist {
+  display: block;
+  margin: -9px 0 4px;
+  color: var(--mobile-muted);
+  font-size: 0.62rem;
 }
 
 .control-stack {

@@ -116,6 +116,53 @@ public class VehicleWriteTools {
 		return execute("set_door_lock", Map.of("locked", locked), context);
 	}
 
+	@Tool(
+			name = "set_climate_mode",
+			description = "Set climate mode to AUTO, COOL, HEAT, DRY or FAN",
+			requiresConfirmation = true
+	)
+	public String setClimateMode(
+			@ToolParam(description = "AUTO, COOL, HEAT, DRY or FAN") String mode,
+			ToolContext context
+	) {
+		return execute("set_climate_mode", Map.of("mode", mode), context);
+	}
+
+	@Tool(
+			name = "set_volume",
+			description = "Set or mute cabin audio volume",
+			requiresConfirmation = true
+	)
+	public String setVolume(
+			@ToolParam(description = "volume from 0 to 100") int volume,
+			@ToolParam(description = "true to mute cabin audio") boolean muted,
+			ToolContext context
+	) {
+		return execute(
+				"set_volume",
+				Map.of("volume", volume, "muted", muted),
+				context
+		);
+	}
+
+	@Tool(
+			name = "set_media_playback",
+			description = "Start or pause mock cabin music",
+			requiresConfirmation = true
+	)
+	public String setMediaPlayback(
+			@ToolParam(description = "true to play, false to pause") boolean playing,
+			@ToolParam(description = "song title") String track,
+			@ToolParam(description = "artist name") String artist,
+			ToolContext context
+	) {
+		return execute(
+				"set_media_playback",
+				Map.of("playing", playing, "track", track, "artist", artist),
+				context
+		);
+	}
+
 	private String execute(
 			String tool,
 			Map<String, Object> parameters,

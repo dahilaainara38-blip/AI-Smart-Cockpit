@@ -1,6 +1,7 @@
 package com.example.aismartcockpit.eval.model;
 
 import com.example.aismartcockpit.assistant.model.AgentIntent;
+import com.example.aismartcockpit.domain.model.DomainCard;
 import com.example.aismartcockpit.vehicle.model.VehicleStatusResponse;
 
 import java.time.LocalDateTime;
@@ -23,6 +24,7 @@ public record EvalTurnResponse(
 		int inputTokens,
 		int outputTokens,
 		List<EvalFaultConfig> faultsApplied,
+		List<DomainCard> cards,
 		VehicleStatusResponse vehicle,
 		long durationMs,
 		LocalDateTime occurredAt

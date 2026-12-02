@@ -106,7 +106,7 @@ class AssistantServiceTests {
 	}
 
 	@Test
-	void unsupportedTextDoesNotCallVehicleTool() {
+	void weatherQuestionReturnsDomainCardWithoutVehicleCommand() {
 		AssistantTurnResponse response = assistantService.handleTurn(
 				"今天天气怎么样",
 				null,
@@ -115,7 +115,86 @@ class AssistantServiceTests {
 
 		assertThat(response.toolName()).isNull();
 		assertThat(response.command()).isNull();
-		assertThat(response.reply()).contains("空调温度");
+		assertThat(response.interpreter()).isEqualTo("DOMAIN_WORKFLOW");
+		assertThat(response.reply()).contains("上海");
+		assertThat(response.cards()).singleElement()
+				.satisfies(card -> {
+					assertThat(card.type()).isEqualTo("WEATHER");
+					assertThat(card.status()).isEqualTo("RAIN");
+					assertThat(card.title()).contains("今天");
+				});
+	}
+
+	@Test
+	void volumeRequestUpdatesAuditedVehicleState() {
+		AssistantTurnResponse response = assistantService.handleTurn(
+				"把音量调到30",
+				null,
+				"volume-30"
+		);
+
+		assertThat(response.toolName()).isEqualTo("set_volume");
+		assertThat(response.command()).isNotNull();
+		assertThat(response.command().status())
+				.isEqualTo(CommandStatus.SUCCEEDED);
+		assertThat(response.command().state().audio().volume()).isEqualTo(30);
+		assertThat(response.command().state().audio().muted()).isFalse();
+	}
+
+	@Test
+	void rainConditionPausesMusicAndSwitchesClimateToDry() {
+		AssistantTurnResponse response = assistantService.handleTurn(
+				"看看目的地天气，如果下雨就不放音乐了，空调开除湿",
+				null,
+				"rain-condition"
+		);
+
+		assertThat(response.interpreter()).isEqualTo("DOMAIN_WORKFLOW");
+		assertThat(response.reply()).contains("除湿模式");
+		assertThat(response.spokenText()).contains("气温16到22摄氏度");
+		assertThat(response.cards()).extracting("type")
+				.contains("WEATHER", "MUSIC");
+		assertThat(response.intent().actions())
+				.extracting("tool")
+				.containsExactly("set_media_playback", "set_climate_mode");
+		assertThat(response.commands()).hasSize(2);
+		assertThat(response.commands().get(0).state().audio().playing()).isFalse();
+		assertThat(response.commands().get(1).state().climate().mode())
+				.isEqualTo("DRY");
+	}
+
+	@Test
+	void musicRequestUsesMockTrackAndReturnsCard() {
+		AssistantTurnResponse response = assistantService.handleTurn(
+				"播放音乐",
+				null,
+				"play-music"
+		);
+
+		assertThat(response.toolName()).isEqualTo("set_media_playback");
+		assertThat(response.command()).isNotNull();
+		assertThat(response.command().state().audio().playing()).isTrue();
+		assertThat(response.command().state().audio().track())
+				.isEqualTo("城市夜航");
+		assertThat(response.cards()).extracting("type")
+				.containsExactly("MUSIC");
+	}
+
+	@Test
+	void restaurantRequestReturnsMockRecommendationCard() {
+		AssistantTurnResponse response = assistantService.handleTurn(
+				"帮我找附近的餐厅",
+				null,
+				null
+		);
+
+		assertThat(response.command()).isNull();
+		assertThat(response.interpreter()).isEqualTo("DOMAIN_WORKFLOW");
+		assertThat(response.cards()).singleElement()
+				.satisfies(card -> {
+					assertThat(card.type()).isEqualTo("RESTAURANTS");
+					assertThat(card.items()).hasSize(3);
+				});
 	}
 
 	@Test

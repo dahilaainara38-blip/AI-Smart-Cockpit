@@ -63,6 +63,15 @@ public record AgentIntent(
 		);
 	}
 
+	public static AgentIntent domainQuery() {
+		return new AgentIntent(
+				AgentIntentType.DOMAIN_QUERY,
+				null,
+				null,
+				List.of()
+		);
+	}
+
 	public static AgentIntent unsupported() {
 		return new AgentIntent(
 				AgentIntentType.UNSUPPORTED,

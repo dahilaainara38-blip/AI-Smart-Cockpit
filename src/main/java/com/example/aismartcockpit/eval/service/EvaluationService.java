@@ -195,6 +195,11 @@ public class EvaluationService {
 		String reply = assistantResponse != null
 				? assistantResponse.reply()
 				: "评测执行失败：" + safeMessage(failure);
+		String spokenText = assistantResponse == null
+				|| assistantResponse.spokenText() == null
+				|| assistantResponse.spokenText().isBlank()
+				? toSpokenText(reply)
+				: assistantResponse.spokenText();
 		String status = failure != null
 				|| toolCalls.stream().anyMatch(call ->
 						"FAILED".equals(call.status()))
@@ -217,7 +222,7 @@ public class EvaluationService {
 				turnIndex,
 				request.query(),
 				reply,
-				toSpokenText(reply),
+				spokenText,
 				status,
 				assistantResponse == null
 						? "EVAL_FAILED"
@@ -231,6 +236,9 @@ public class EvaluationService {
 				inputTokens,
 				outputTokens,
 				faultsApplied,
+				assistantResponse == null
+						? List.of()
+						: assistantResponse.cards(),
 				vehicle,
 				elapsedMillis(started),
 				occurredAt

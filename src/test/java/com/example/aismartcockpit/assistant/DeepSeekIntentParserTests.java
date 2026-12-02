@@ -96,4 +96,32 @@ class DeepSeekIntentParserTests {
 
 		assertThat(intent.type()).isEqualTo(AgentIntentType.UNSUPPORTED);
 	}
+
+	@Test
+	void parsesVolumeAndMediaActions() {
+		AgentIntent intent = parser.parse("""
+				{
+				  "action":"EXECUTE_VEHICLE_ACTIONS",
+				  "actions":[
+				    {
+				      "tool":"set_volume",
+				      "parameters":{"volume":30,"muted":false}
+				    },
+				    {
+				      "tool":"set_media_playback",
+				      "parameters":{
+				        "playing":true,
+				        "track":"城市夜航",
+				        "artist":"林间电台"
+				      }
+				    }
+				  ]
+				}
+				""");
+
+		assertThat(intent.actions()).extracting("tool").containsExactly(
+				"set_volume",
+				"set_media_playback"
+		);
+	}
 }

@@ -10,7 +10,8 @@ public record VehicleState(
 		SeatState seat,
 		DoorState doors,
 		WindowState windows,
-		AmbientLightState ambientLight
+		AmbientLightState ambientLight,
+		AudioState audio
 ) {
 
 	public VehicleState {
@@ -18,6 +19,7 @@ public record VehicleState(
 		ambientLight = ambientLight == null
 				? AmbientLightState.initial()
 				: ambientLight;
+		audio = audio == null ? AudioState.initial() : audio;
 	}
 
 	public VehicleState withClimateTemperature(int temperature) {
@@ -36,7 +38,8 @@ public record VehicleState(
 				seat,
 				doors,
 				windows,
-				ambientLight
+				ambientLight,
+				audio
 		);
 	}
 
@@ -56,7 +59,8 @@ public record VehicleState(
 				seat,
 				doors,
 				windows,
-				ambientLight
+				ambientLight,
+				audio
 		);
 	}
 
@@ -71,7 +75,8 @@ public record VehicleState(
 				new SeatState(level, seat.heating()),
 				doors,
 				windows,
-				ambientLight
+				ambientLight,
+				audio
 		);
 	}
 
@@ -86,7 +91,8 @@ public record VehicleState(
 				seat,
 				new DoorState(locked),
 				windows,
-				ambientLight
+				ambientLight,
+				audio
 		);
 	}
 
@@ -101,7 +107,8 @@ public record VehicleState(
 				seat,
 				doors,
 				windows.withPosition(position, percent),
-				ambientLight
+				ambientLight,
+				audio
 		);
 	}
 
@@ -120,7 +127,77 @@ public record VehicleState(
 				seat,
 				doors,
 				windows,
-				new AmbientLightState(power, color, brightness)
+				new AmbientLightState(power, color, brightness),
+				audio
+		);
+	}
+
+	public VehicleState withClimateMode(String mode) {
+		return new VehicleState(
+				vehicleId,
+				online,
+				powerState,
+				parkingState,
+				batteryLevel,
+				new ClimateState(
+						climate.power(),
+						climate.temperature(),
+						climate.fanLevel(),
+						mode
+				),
+				seat,
+				doors,
+				windows,
+				ambientLight,
+				audio
+		);
+	}
+
+	public VehicleState withVolume(int volume, boolean muted) {
+		return new VehicleState(
+				vehicleId,
+				online,
+				powerState,
+				parkingState,
+				batteryLevel,
+				climate,
+				seat,
+				doors,
+				windows,
+				ambientLight,
+				new AudioState(
+						volume,
+						muted,
+						audio.playing(),
+						audio.track(),
+						audio.artist()
+				)
+		);
+	}
+
+	public VehicleState withMediaPlayback(
+			boolean playing,
+			String track,
+			String artist
+	) {
+		return new VehicleState(
+				vehicleId,
+				online,
+				powerState,
+				parkingState,
+				batteryLevel,
+				climate,
+				seat,
+				doors,
+				windows,
+				ambientLight,
+				new AudioState(
+						audio.volume(),
+						audio.muted(),
+						playing,
+						track,
+						artist
+				)
 		);
 	}
 }

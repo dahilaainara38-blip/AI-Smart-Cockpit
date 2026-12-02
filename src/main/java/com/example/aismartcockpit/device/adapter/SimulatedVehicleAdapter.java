@@ -81,6 +81,26 @@ public class SimulatedVehicleAdapter implements VehicleDeviceAdapter {
 			case "SET_DOOR_LOCK" -> state.withDoorLocked(
 					command.parameters().path("locked").asBoolean()
 			);
+			case "SET_CLIMATE_MODE" -> state.withClimateMode(
+					command.parameters().path("mode").asString()
+			);
+			case "SET_VOLUME" -> state.withVolume(
+					command.parameters().get("volume") == null
+							? state.audio().volume()
+							: command.parameters().path("volume").asInt(),
+					command.parameters().get("muted") == null
+							? state.audio().muted()
+							: command.parameters().path("muted").asBoolean()
+			);
+			case "SET_MEDIA_PLAYBACK" -> state.withMediaPlayback(
+					command.parameters().path("playing").asBoolean(),
+					command.parameters().get("track") == null
+							? state.audio().track()
+							: command.parameters().path("track").asString(),
+					command.parameters().get("artist") == null
+							? state.audio().artist()
+							: command.parameters().path("artist").asString()
+			);
 			default -> throw new IllegalStateException(
 					"unsupported command: " + command.commandType()
 			);

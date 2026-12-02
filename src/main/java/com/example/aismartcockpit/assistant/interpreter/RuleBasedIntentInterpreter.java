@@ -31,6 +31,9 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 	private static final Pattern WINDOW_PERCENT = Pattern.compile(
 			"车窗.{0,8}?(\\d{1,3})%"
 	);
+	private static final Pattern VOLUME = Pattern.compile(
+			"音量.{0,8}?(\\d{1,3})"
+	);
 
 	private final ObjectMapper objectMapper;
 
@@ -89,6 +92,35 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 		}
 		else if (normalized.contains("关闭氛围灯") || normalized.contains("关掉氛围灯")) {
 			actions.add(ambientLight(false));
+		}
+
+		if (normalized.contains("除湿")) {
+			actions.add(climateMode("DRY"));
+		}
+		else if (normalized.contains("制冷模式")) {
+			actions.add(climateMode("COOL"));
+		}
+		else if (normalized.contains("制热模式")) {
+			actions.add(climateMode("HEAT"));
+		}
+
+		Matcher volumeMatcher = VOLUME.matcher(normalized);
+		if (volumeMatcher.find()) {
+			actions.add(volume(Integer.parseInt(volumeMatcher.group(1)), false));
+		}
+		else if (normalized.contains("取消静音")) {
+			actions.add(volumeMuted(false));
+		}
+		else if (normalized.contains("静音")) {
+			actions.add(volumeMuted(true));
+		}
+		else if (normalized.contains("音量调高")
+				|| normalized.contains("音量大一点")) {
+			actions.add(relativeVolume(10));
+		}
+		else if (normalized.contains("音量调低")
+				|| normalized.contains("音量小一点")) {
+			actions.add(relativeVolume(-10));
 		}
 
 		boolean requiresConfirmation = false;
@@ -168,6 +200,36 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 		return new AgentAction(
 				"set_door_lock",
 				objectMapper.createObjectNode().put("locked", locked)
+		);
+	}
+
+	private AgentAction climateMode(String mode) {
+		return new AgentAction(
+				"set_climate_mode",
+				objectMapper.createObjectNode().put("mode", mode)
+		);
+	}
+
+	private AgentAction volume(int volume, boolean muted) {
+		return new AgentAction(
+				"set_volume",
+				objectMapper.createObjectNode()
+						.put("volume", volume)
+						.put("muted", muted)
+		);
+	}
+
+	private AgentAction relativeVolume(int delta) {
+		return new AgentAction(
+				"set_volume",
+				objectMapper.createObjectNode().put("delta", delta)
+		);
+	}
+
+	private AgentAction volumeMuted(boolean muted) {
+		return new AgentAction(
+				"set_volume",
+				objectMapper.createObjectNode().put("muted", muted)
 		);
 	}
 

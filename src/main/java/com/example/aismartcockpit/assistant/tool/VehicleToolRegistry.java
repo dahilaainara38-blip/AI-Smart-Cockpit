@@ -25,7 +25,10 @@ public class VehicleToolRegistry {
 			"set_seat_ventilation", CommandType.SET_SEAT_VENTILATION,
 			"set_window_position", CommandType.SET_WINDOW_POSITION,
 			"set_ambient_light", CommandType.SET_AMBIENT_LIGHT,
-			"set_door_lock", CommandType.SET_DOOR_LOCK
+			"set_door_lock", CommandType.SET_DOOR_LOCK,
+			"set_climate_mode", CommandType.SET_CLIMATE_MODE,
+			"set_volume", CommandType.SET_VOLUME,
+			"set_media_playback", CommandType.SET_MEDIA_PLAYBACK
 	);
 
 	private final VehicleControlService vehicleControlService;

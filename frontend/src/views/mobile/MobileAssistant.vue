@@ -21,9 +21,9 @@ const inputWasVoice = ref(false);
 const conversation = ref<HTMLElement>();
 
 const SUGGESTIONS = [
-  "把空调调到24度",
-  "打开座椅通风",
-  "检查车辆状态",
+  "看看目的地天气，如果下雨就不放音乐了，空调开除湿",
+  "把音量调到30",
+  "帮我找附近的餐厅",
 ];
 
 const statusCopy = computed(() => {
@@ -52,7 +52,7 @@ async function submitMessage(text = input.value) {
       vehicleStore.acceptCommand(completedCommand);
     }
     if (shouldSpeakReply) {
-      void voiceStore.speak(response.reply);
+      void voiceStore.speak(response.spokenText || response.reply);
     }
   }
   await nextTick();
@@ -129,6 +129,23 @@ function markTypedInput() {
         >
           <span>{{ message.role === "user" ? "YOU" : "ASSISTANT" }}</span>
           <p>{{ message.text }}</p>
+          <div v-if="message.cards?.length" class="mobile-domain-cards">
+            <article
+              v-for="card in message.cards"
+              :key="`${message.id}-${card.type}`"
+              :class="`domain-${card.type.toLowerCase()}`"
+            >
+              <span>{{ card.type }} · {{ card.status }}</span>
+              <strong>{{ card.title }}</strong>
+              <p>{{ card.summary }}</p>
+              <dl>
+                <div v-for="item in card.items" :key="item.label">
+                  <dt>{{ item.label }}</dt>
+                  <dd>{{ item.value }}</dd>
+                </div>
+              </dl>
+            </article>
+          </div>
           <div class="mobile-message-footer">
             <small v-if="message.toolName">
               {{ message.interpreter }} ·
@@ -138,7 +155,7 @@ function markTypedInput() {
             </small>
             <VoiceSpeakButton
               v-if="message.role === 'assistant'"
-              :text="message.text"
+              :text="message.spokenText || message.text"
             />
           </div>
         </article>
@@ -400,6 +417,77 @@ function markTypedInput() {
   margin: 0;
   font-size: 0.8rem;
   line-height: 1.65;
+}
+
+.mobile-message:has(.mobile-domain-cards) {
+  width: 100%;
+  max-width: 100%;
+}
+
+.mobile-domain-cards {
+  display: grid;
+  gap: 8px;
+  margin-top: 7px;
+}
+
+.mobile-domain-cards article {
+  padding: 11px;
+  border: 1px solid var(--mobile-line);
+  border-radius: 12px;
+  background: rgb(5 20 22 / 55%);
+}
+
+.mobile-domain-cards span {
+  color: var(--mobile-mint);
+  font-family: var(--font-data);
+  font-size: 0.46rem;
+  letter-spacing: 0.08em;
+}
+
+.mobile-domain-cards .domain-weather span,
+.mobile-domain-cards .domain-music span {
+  color: var(--mobile-copper);
+}
+
+.mobile-domain-cards strong {
+  display: block;
+  margin-top: 5px;
+  font-size: 0.76rem;
+  font-weight: 500;
+}
+
+.mobile-domain-cards p {
+  margin-top: 4px;
+  color: var(--mobile-muted);
+  font-size: 0.68rem;
+}
+
+.mobile-domain-cards dl {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding-top: 7px;
+  border-top: 1px solid var(--mobile-line);
+}
+
+.mobile-domain-cards dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mobile-domain-cards dt,
+.mobile-domain-cards dd {
+  margin: 0;
+  color: var(--mobile-muted);
+  font-family: var(--font-data);
+  font-size: 0.49rem;
+  line-height: 1.45;
+}
+
+.mobile-domain-cards dd {
+  color: #b7cac6;
+  text-align: right;
 }
 
 .mobile-message-footer small {

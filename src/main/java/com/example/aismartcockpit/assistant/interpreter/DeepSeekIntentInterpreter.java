@@ -22,7 +22,7 @@ public class DeepSeekIntentInterpreter implements IntentInterpreter {
 	);
 
 	private static final String SYSTEM_PROMPT = """
-			You classify smart-cockpit climate requests.
+			You classify smart-cockpit vehicle-control and cabin-audio requests.
 			Return JSON only. Do not use Markdown.
 
 			Allowed output shapes:
@@ -38,6 +38,9 @@ public class DeepSeekIntentInterpreter implements IntentInterpreter {
 			set_window_position: {"position": "ALL|FRONT_LEFT|FRONT_RIGHT|REAR_LEFT|REAR_RIGHT", "percent": 0..100}
 			set_ambient_light: combination of {"power": boolean}, {"color": "#RRGGBB"}, {"brightness": 0..100}
 			set_door_lock: {"locked": boolean}
+			set_climate_mode: {"mode": "AUTO|COOL|HEAT|DRY|FAN"}
+			set_volume: {"volume": 0..100, "muted": boolean} or {"delta": integer}
+			set_media_playback: {"playing": boolean, "track": "song title", "artist": "artist name"}
 
 			EXECUTE means the user explicitly requested the actions.
 			PROPOSE means the request is indirect and needs confirmation.

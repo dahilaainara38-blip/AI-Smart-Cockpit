@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useVehicleStore } from "../stores/vehicle";
+import AudioControl from "./AudioControl.vue";
 import CabinControls from "./CabinControls.vue";
 
 const MIN_TEMPERATURE = 16;
@@ -10,7 +11,7 @@ const MAX_TEMPERATURE = 30;
 const store = useVehicleStore();
 const { state, commandPending, error } = storeToRefs(store);
 const selectedTemperature = ref(24);
-const activePanel = ref<"climate" | "cabin">("climate");
+const activePanel = ref<"climate" | "cabin" | "audio">("climate");
 
 watch(
   () => state.value?.climate.temperature,
@@ -81,11 +82,22 @@ async function applyTemperature() {
         >
           CABIN
         </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activePanel === 'audio'"
+          :class="{ active: activePanel === 'audio' }"
+          @click="activePanel = 'audio'"
+        >
+          AUDIO
+        </button>
       </div>
       <span :class="{ active: state?.climate.power }">
         {{ activePanel === "climate"
           ? state?.climate.power ? "ACTIVE" : "STANDBY"
-          : "DEVICE BUS" }}
+          : activePanel === "audio"
+            ? state?.audio.playing ? "PLAYING" : "MEDIA READY"
+            : "DEVICE BUS" }}
       </span>
     </div>
 
@@ -150,13 +162,16 @@ async function applyTemperature() {
     </button>
     </div>
 
-    <CabinControls v-else />
+    <CabinControls v-else-if="activePanel === 'cabin'" />
+    <AudioControl v-else />
 
     <p v-if="error" class="command-error" role="alert">{{ error }}</p>
     <p v-else class="command-hint">
       {{ activePanel === "climate"
         ? "温度变化由虚拟汽车执行后才会显示"
-        : "所有设备状态均以虚拟汽车执行结果为准" }}
+        : activePanel === "cabin"
+          ? "所有设备状态均以虚拟汽车执行结果为准"
+          : "音量和播放状态由虚拟汽车统一执行与同步" }}
     </p>
   </section>
 </template>

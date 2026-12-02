@@ -19,7 +19,10 @@ public class DeepSeekIntentParser {
 			"set_seat_ventilation",
 			"set_window_position",
 			"set_ambient_light",
-			"set_door_lock"
+			"set_door_lock",
+			"set_climate_mode",
+			"set_volume",
+			"set_media_playback"
 	);
 
 	private final ObjectMapper objectMapper;

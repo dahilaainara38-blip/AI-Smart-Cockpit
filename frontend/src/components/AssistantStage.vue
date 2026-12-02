@@ -53,7 +53,7 @@ async function submitMessage() {
     vehicleStore.acceptCommand(response.command);
   }
   if (response && shouldSpeakReply) {
-    void voiceStore.speak(response.reply);
+    void voiceStore.speak(response.spokenText || response.reply);
   }
   await nextTick();
   messagePanel.value?.scrollTo({
@@ -105,6 +105,27 @@ function markTypedInput() {
           {{ message.role === "user" ? "YOU" : "ASSISTANT" }}
         </span>
         <p>{{ message.text }}</p>
+        <div v-if="message.cards?.length" class="domain-cards">
+          <article
+            v-for="card in message.cards"
+            :key="`${message.id}-${card.type}`"
+            class="domain-card"
+            :class="`domain-${card.type.toLowerCase()}`"
+          >
+            <header>
+              <span>{{ card.type }}</span>
+              <b>{{ card.status }}</b>
+            </header>
+            <strong>{{ card.title }}</strong>
+            <p>{{ card.summary }}</p>
+            <dl>
+              <div v-for="item in card.items" :key="item.label">
+                <dt>{{ item.label }}</dt>
+                <dd>{{ item.value }}</dd>
+              </div>
+            </dl>
+          </article>
+        </div>
         <div class="message-footer">
           <span v-if="message.toolName" class="tool-call">
             {{ message.interpreter }} ·
@@ -114,7 +135,7 @@ function markTypedInput() {
           </span>
           <VoiceSpeakButton
             v-if="message.role === 'assistant'"
-            :text="message.text"
+            :text="message.spokenText || message.text"
           />
         </div>
       </article>
@@ -159,7 +180,7 @@ function markTypedInput() {
           :disabled="pending"
           maxlength="500"
           autocomplete="off"
-          placeholder="例如：把空调调到24度"
+          placeholder="例如：看看天气，下雨就开除湿"
           @input="markTypedInput"
         />
         <VoiceMicButton
@@ -184,6 +205,8 @@ function markTypedInput() {
           ? "DEEPSEEK / 模型只负责意图解析，车辆权限与执行仍由后端校验"
           : interpreter === "CONFIRMATION"
             ? "CONFIRMATION / 使用上一轮待确认动作，未再次调用模型"
+            : interpreter === "DOMAIN_WORKFLOW"
+              ? "DOMAIN WORKFLOW / Java 已先查询业务域并完成条件分支"
             : "RULE_BASED / 当前为受控规则解释器" }}
       </span>
     </form>
@@ -401,6 +424,101 @@ h2 {
   color: var(--text-secondary);
   font-size: 0.82rem;
   line-height: 1.65;
+}
+
+.message:has(.domain-cards) {
+  width: 100%;
+  max-width: 100%;
+}
+
+.domain-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(142px, 1fr));
+  gap: 8px;
+  margin-top: 11px;
+}
+
+.domain-card {
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid rgb(131 199 193 / 18%);
+  border-radius: 3px 12px 12px;
+  background:
+    linear-gradient(145deg, rgb(131 199 193 / 5%), transparent 60%),
+    rgb(4 18 20 / 72%);
+}
+
+.domain-card header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-muted);
+  font-family: var(--font-data);
+  font-size: 0.48rem;
+  letter-spacing: 0.08em;
+}
+
+.domain-card header b {
+  color: var(--ice);
+  font-weight: 500;
+}
+
+.domain-card > strong {
+  display: block;
+  margin-top: 9px;
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.domain-card > p {
+  margin: 5px 0 0;
+  color: var(--text-muted);
+  font-size: 0.65rem;
+  line-height: 1.5;
+}
+
+.domain-card dl {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.domain-card dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.domain-card dt,
+.domain-card dd {
+  margin: 0;
+  font-family: var(--font-data);
+  font-size: 0.51rem;
+  line-height: 1.4;
+}
+
+.domain-card dt {
+  color: var(--text-muted);
+}
+
+.domain-card dd {
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+.domain-weather header b {
+  color: var(--copper);
+}
+
+.domain-music header b {
+  color: #b7a0e8;
+}
+
+.domain-restaurants header b {
+  color: var(--mint);
 }
 
 .tool-call {
