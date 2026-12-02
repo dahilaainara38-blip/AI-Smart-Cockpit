@@ -373,3 +373,87 @@ Example event:
 
 The backend keeps the AccessKey and temporary NLS token. The browser never
 connects directly to Alibaba Cloud.
+
+## Evaluation adapter
+
+The contest evaluation entry uses the same `AssistantService` and vehicle
+control chain as the normal UI.
+
+### Run one evaluation turn
+
+`POST /api/eval/turns`
+
+Request:
+
+```json
+{
+  "runId": "RUN-20261202-001",
+  "sessionId": null,
+  "query": "把空调调到24度",
+  "faults": [],
+  "uiContext": {}
+}
+```
+
+Fault injection options:
+
+```json
+{
+  "faults": [
+    {
+      "type": "TOOL_ERROR",
+      "tool": "set_climate_temperature"
+    },
+    {
+      "type": "LLM_TIMEOUT"
+    }
+  ]
+}
+```
+
+Supported fault types:
+
+- `TOOL_ERROR`
+- `TOOL_TIMEOUT`
+- `LLM_ERROR`
+- `LLM_TIMEOUT`
+
+Response fields include:
+
+- `reply`
+- ordered `toolCalls`
+- `llmCallCount`
+- actual input/output token counts
+- every model call and its complete messages
+- configured fault injection results
+- current vehicle state
+- total duration and `turnId`
+
+### Query stored evidence
+
+```http
+GET /api/eval/turns/{turnId}
+GET /api/eval/runs/{runId}
+POST /api/eval/sessions/{sessionId}/reset
+```
+
+### Local runner
+
+```bash
+make eval
+```
+
+Optional:
+
+```bash
+EVAL_CASES=eval/cases/failures.json make eval
+```
+
+Evidence is written to:
+
+```text
+artifacts/eval/turns.jsonl
+artifacts/eval/summary.csv
+artifacts/eval/token-curve.svg
+artifacts/eval/report.json
+```

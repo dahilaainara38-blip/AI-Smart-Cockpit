@@ -11,4 +11,6 @@ public interface AssistantMessageRepository
 	List<AssistantMessageEntity> findTop8BySessionIdOrderByCreatedAtDesc(
 			String sessionId
 	);
+
+	long deleteBySessionId(String sessionId);
 }

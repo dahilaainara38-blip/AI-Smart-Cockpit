@@ -1,0 +1,22 @@
+{
+  "name": "failures",
+  "cases": [
+    {
+      "query": "把空调调到25度",
+      "faults": [
+        {
+          "type": "TOOL_ERROR",
+          "tool": "set_climate_temperature"
+        }
+      ]
+    },
+    {
+      "query": "把空调调到24度",
+      "faults": [
+        {
+          "type": "LLM_TIMEOUT"
+        }
+      ]
+    }
+  ]
+}

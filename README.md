@@ -45,6 +45,7 @@ V1.0 要打通一条可复现的三端业务闭环：
 - 语音交互首版：16k WAV 浏览器录音、ASR/TTS Provider、语音转写复核和回复播报。
 - 阿里云智能语音交互：AccessKey 获取并缓存 Token、短语音识别和语音合成。
 - 实时语音控制：浏览器 PCM 流、阿里云实时 ASR、中间结果、VAD 自动断句和语音打断播报。
+- 评测适配层：统一评测入口、真实 token/messages、有序工具调用、故障注入和 CSV/SVG 证据导出。
 
 尚未开始：
 
@@ -132,6 +133,18 @@ npm run dev
 
 开发服务器会把 `/api` 和 `/ws` 请求代理到 `http://localhost:8080`。
 前端生产构建使用 `cd frontend && npm run build`。
+
+后端启动后执行评测：
+
+```bash
+make eval
+```
+
+评测结果写入 `artifacts/eval/`。故障注入评测可运行：
+
+```bash
+EVAL_CASES=eval/cases/failures.json make eval
+```
 
 检查服务：
 

@@ -1,0 +1,5 @@
+# The Java, Node.js and MySQL runtimes are declared in pom.xml,
+# frontend/package-lock.json and compose.yml.
+#
+# The evaluation runner targets Python 3.11 or newer and intentionally uses
+# only the Python standard library, so no third-party packages are required.

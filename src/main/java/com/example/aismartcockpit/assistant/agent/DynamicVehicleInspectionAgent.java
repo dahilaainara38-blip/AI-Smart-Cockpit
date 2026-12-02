@@ -6,6 +6,7 @@ import com.example.aismartcockpit.assistant.model.AgentAction;
 import com.example.aismartcockpit.assistant.model.AgentIntent;
 import com.example.aismartcockpit.assistant.model.InterpretationContext;
 import com.example.aismartcockpit.assistant.model.InterpretationResult;
+import com.example.aismartcockpit.eval.trace.TraceCapturingAdvisor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -52,9 +53,13 @@ public class DynamicVehicleInspectionAgent {
 			VehicleReadTools readTools,
 			VehicleWriteTools writeTools,
 			DeepSeekIntentParser parser,
-			ObjectMapper objectMapper
+			ObjectMapper objectMapper,
+			TraceCapturingAdvisor traceAdvisor
 	) {
-		this.chatClient = chatClientBuilder.defaultSystem(SYSTEM_PROMPT).build();
+		this.chatClient = chatClientBuilder
+				.defaultSystem(SYSTEM_PROMPT)
+				.defaultAdvisors(traceAdvisor)
+				.build();
 		this.readTools = readTools;
 		this.writeTools = writeTools;
 		this.parser = parser;

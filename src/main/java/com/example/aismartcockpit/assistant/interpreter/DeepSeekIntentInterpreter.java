@@ -4,6 +4,7 @@ import com.example.aismartcockpit.assistant.model.AgentIntent;
 import com.example.aismartcockpit.assistant.model.ConversationTurn;
 import com.example.aismartcockpit.assistant.model.InterpretationContext;
 import com.example.aismartcockpit.assistant.model.InterpretationResult;
+import com.example.aismartcockpit.eval.trace.TraceCapturingAdvisor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -52,10 +53,12 @@ public class DeepSeekIntentInterpreter implements IntentInterpreter {
 	public DeepSeekIntentInterpreter(
 			ChatClient.Builder chatClientBuilder,
 			RuleBasedIntentInterpreter fallback,
-			DeepSeekIntentParser parser
+			DeepSeekIntentParser parser,
+			TraceCapturingAdvisor traceAdvisor
 	) {
 		this.chatClient = chatClientBuilder
 				.defaultSystem(SYSTEM_PROMPT)
+				.defaultAdvisors(traceAdvisor)
 				.build();
 		this.fallback = fallback;
 		this.parser = parser;

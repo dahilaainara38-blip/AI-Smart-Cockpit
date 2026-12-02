@@ -1,0 +1,17 @@
+{
+  "name": "smoke",
+  "cases": [
+    {
+      "query": "把空调调到24度",
+      "faults": []
+    },
+    {
+      "query": "再高两度",
+      "faults": []
+    },
+    {
+      "query": "打开座椅通风",
+      "faults": []
+    }
+  ]
+}
