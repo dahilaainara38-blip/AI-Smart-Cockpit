@@ -98,6 +98,28 @@ public class DeepSeekIntentInterpreter implements IntentInterpreter {
 					.append(context.pendingParameters())
 					.append("\n");
 		}
+		if (context.memory() != null) {
+			if (!context.memory().sessionSummary().isBlank()) {
+				prompt.append("Earlier conversation summary: ")
+						.append(context.memory().sessionSummary())
+						.append("\n");
+			}
+			if (!context.memory().preferences().isEmpty()) {
+				prompt.append("Confirmed long-term preferences: ")
+						.append(context.memory().preferences())
+						.append("\n");
+			}
+			if (!context.memory().recentOperations().isEmpty()) {
+				prompt.append("Recent executed operations: ")
+						.append(context.memory().recentOperations())
+						.append("\n");
+			}
+			if (!context.memory().activeItems().isEmpty()) {
+				prompt.append("Current presented items: ")
+						.append(context.memory().activeItems())
+						.append("\n");
+			}
+		}
 		prompt.append("Recent conversation:\n");
 		for (ConversationTurn turn : context.recentMessages()) {
 			prompt.append(turn.role())

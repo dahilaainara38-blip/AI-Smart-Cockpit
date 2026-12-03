@@ -104,6 +104,7 @@ export interface AgentIntent {
     | "EXECUTE_VEHICLE_ACTIONS"
     | "PROPOSE_VEHICLE_ACTIONS"
     | "DOMAIN_QUERY"
+    | "MEMORY_OPERATION"
     | "UNSUPPORTED";
   targetTemperature: number | null;
   relativeDelta: number | null;
@@ -121,7 +122,8 @@ export interface AssistantTurnResponse {
     | "DEEPSEEK_TOOL_CALL"
     | "DEEPSEEK_DYNAMIC"
     | "DEEPSEEK_TOOL_CONFIRMATION"
-    | "CONFIRMATION";
+    | "CONFIRMATION"
+    | "MEMORY_SERVICE";
   intent: AgentIntent;
   toolName: string | null;
   command: CommandExecutionResult | null;

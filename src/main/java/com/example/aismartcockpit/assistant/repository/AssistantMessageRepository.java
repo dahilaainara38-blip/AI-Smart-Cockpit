@@ -12,5 +12,17 @@ public interface AssistantMessageRepository
 			String sessionId
 	);
 
+	List<AssistantMessageEntity> findTop20BySessionIdOrderByCreatedAtDesc(
+			String sessionId
+	);
+
+	List<AssistantMessageEntity> findBySessionIdOrderByCreatedAtAsc(
+			String sessionId
+	);
+
+	List<AssistantMessageEntity> findTop20BySessionIdAndCommandIdIsNotNullOrderByCreatedAtDesc(
+			String sessionId
+	);
+
 	long deleteBySessionId(String sessionId);
 }

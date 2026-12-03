@@ -74,7 +74,7 @@ public class DynamicVehicleInspectionAgent {
 	) {
 		ToolInvocationTrace trace = new ToolInvocationTrace();
 		ChatResponse response = chatClient.prompt()
-				.user(context.message())
+				.user(buildUserPrompt(context))
 				.tools(readTools, writeTools)
 				.toolContext(Map.of(
 						"vehicleId", vehicleId,
@@ -116,5 +116,28 @@ public class DynamicVehicleInspectionAgent {
 			);
 		}
 		return actions;
+	}
+
+	private String buildUserPrompt(InterpretationContext context) {
+		StringBuilder prompt = new StringBuilder(context.message());
+		if (context.memory() != null) {
+			if (!context.memory().sessionSummary().isBlank()) {
+				prompt.append("\nEarlier conversation summary: ")
+						.append(context.memory().sessionSummary());
+			}
+			if (!context.memory().preferences().isEmpty()) {
+				prompt.append("\nConfirmed long-term preferences: ")
+						.append(context.memory().preferences());
+			}
+			if (!context.memory().recentOperations().isEmpty()) {
+				prompt.append("\nRecent executed operations: ")
+						.append(context.memory().recentOperations());
+			}
+			if (!context.memory().activeItems().isEmpty()) {
+				prompt.append("\nCurrent presented items: ")
+						.append(context.memory().activeItems());
+			}
+		}
+		return prompt.toString();
 	}
 }

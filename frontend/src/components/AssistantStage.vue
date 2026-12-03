@@ -207,6 +207,8 @@ function markTypedInput() {
             ? "CONFIRMATION / 使用上一轮待确认动作，未再次调用模型"
             : interpreter === "DOMAIN_WORKFLOW"
               ? "DOMAIN WORKFLOW / Java 已先查询业务域并完成条件分支"
+            : interpreter === "MEMORY_SERVICE"
+              ? "MEMORY SERVICE / 已读取或更新受控长期偏好"
             : "RULE_BASED / 当前为受控规则解释器" }}
       </span>
     </form>

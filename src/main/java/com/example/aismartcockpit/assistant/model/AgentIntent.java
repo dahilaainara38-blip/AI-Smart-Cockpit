@@ -72,6 +72,15 @@ public record AgentIntent(
 		);
 	}
 
+	public static AgentIntent memoryOperation() {
+		return new AgentIntent(
+				AgentIntentType.MEMORY_OPERATION,
+				null,
+				null,
+				List.of()
+		);
+	}
+
 	public static AgentIntent unsupported() {
 		return new AgentIntent(
 				AgentIntentType.UNSUPPORTED,

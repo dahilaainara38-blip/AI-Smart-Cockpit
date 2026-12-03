@@ -16,7 +16,8 @@ export interface AssistantMessage {
     | "DEEPSEEK_DYNAMIC"
     | "DEEPSEEK_TOOL_CONFIRMATION"
     | "CONFIRMATION"
-    | "DOMAIN_WORKFLOW";
+    | "DOMAIN_WORKFLOW"
+    | "MEMORY_SERVICE";
   commandCount?: number;
   spokenText?: string;
   cards?: DomainCard[];
@@ -36,6 +37,7 @@ export const useAssistantStore = defineStore("assistant", () => {
     | "DEEPSEEK_TOOL_CONFIRMATION"
     | "CONFIRMATION"
     | "DOMAIN_WORKFLOW"
+    | "MEMORY_SERVICE"
   >("RULE_BASED");
   const sessionState = ref<"IDLE" | "AWAITING_CONFIRMATION">("IDLE");
 

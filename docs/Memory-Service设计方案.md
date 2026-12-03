@@ -4,10 +4,10 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | 规划，未实现 |
+| 状态 | Memory V1、V2 已实现；V3 规划 |
 | 适用项目 | AI Smart Cockpit |
-| 当前版本 | Memory V1 已具备短会话和待确认任务 |
-| 后续目标 | Memory V2 长期偏好，Memory V3 历史事件与语义检索 |
+| 当前版本 | 10 轮会话、滚动摘要、工作指代、长期偏好和管理 API |
+| 后续目标 | 正式身份权限、历史事件摘要和按需语义检索 |
 
 本文记录智能座舱长期记忆系统的设计结论。代码实现前应以本文为讨论基线，
 实际落地时再创建 Flyway 迁移、接口和测试。
@@ -237,7 +237,39 @@ vehicle_id VARCHAR(32)
 | `updated_at` | `DATETIME` | 更新时间 |
 | `expires_at` | `DATETIME` | 可选过期时间 |
 
-### 8.2 `memory_change_log`
+### 8.2 `assistant_session_summary`
+
+实际实现增加会话摘要表：
+
+| 字段 | 作用 |
+|---|---|
+| `session_id` | 会话 ID |
+| `summary_json` | 结构化历史摘要 |
+| `through_message_id` | 已摘要到的消息 |
+| `through_turn` | 已摘要轮次 |
+| `summary_tokens` | 摘要 token 估算 |
+| `version` | 并发控制 |
+| `updated_at` | 更新时间 |
+
+最近 10 轮保留完整消息；超过 10 轮后，每累计 5 轮更新一次摘要，摘要最多保留
+14 条事实。
+
+### 8.3 `memory_candidate`
+
+推断偏好与实际生效偏好分开存储。这样已有 `ACTIVE` 偏好不会因为新的推断候选而
+暂时失效。
+
+| 字段 | 作用 |
+|---|---|
+| `id` | 候选 ID |
+| `user_id` / `vehicle_id` | 隔离范围 |
+| `memory_key` | 白名单键 |
+| `memory_value_json` | 候选值 |
+| `source` / `confidence` | 来源和置信度 |
+| `status` | `PENDING`、`APPROVED`、`REJECTED`、`SUPERSEDED` |
+| `source_session_id` / `source_message_id` | 证据来源 |
+
+### 8.4 `memory_change_log`
 
 | 字段 | 作用 |
 |---|---|
@@ -250,6 +282,29 @@ vehicle_id VARCHAR(32)
 | `created_at` | 操作时间 |
 
 车辆操作历史优先复用现有 `vehicle_command`，不重复建立第二份控制事件表。
+
+### 8.5 工作记忆扩展
+
+`assistant_session_context` 增加：
+
+- `active_item_type`
+- `active_items_json`
+- `active_index`
+- `active_items_updated_at`
+- `last_successful_command_id`
+
+候选项和界面指代 10 分钟过期。“第二个”“刚才最后设置了什么”优先读取工作记忆
+和最近命令，不写入长期偏好。
+
+### 8.6 用户记忆设置
+
+`user_memory_settings` 保存：
+
+- `extraction_enabled`
+- `retrieval_enabled`
+- `updated_at`
+
+关闭长期记忆读取不会删除近期会话和待确认任务。
 
 ## 9. 多用户与权限
 
@@ -320,12 +375,12 @@ Session Memory。Session Memory 使用追加式事件日志，通过视图向模
 - 当前自定义会话和确认机制已经可运行。
 - Session Memory 会创建自己的 `AI_SESSION` 等表。
 - 立即迁移会与 `assistant_message` 和 `assistant_session_context` 形成重复数据源。
-- 当前只有最近 8 条消息窗口和两分钟待确认任务，尚未需要自动压缩。
+- 当前使用自定义 10 轮窗口、摘要和工作记忆，尚不需要再引入第二套 Session 存储。
 
 重新评估条件：
 
-1. 单次会话经常超过 8 条消息。
-2. 需要自动上下文压缩。
+1. 自定义摘要无法满足长期会话压缩要求。
+2. 需要 Spring AI 原生事件视图和统一 Advisor。
 3. 需要跨进程恢复完整事件日志。
 4. 需要统一到 Spring AI Session Advisor。
 
@@ -334,7 +389,7 @@ Session Memory。Session Memory 使用追加式事件日志，通过视图向模
 
 ## 13. 实施阶段
 
-### Memory V1：当前已具备
+### Memory V1：初期基线
 
 - 最近 8 条会话消息。
 - 当前车辆实时状态。
@@ -342,7 +397,7 @@ Session Memory。Session Memory 使用追加式事件日志，通过视图向模
 - 确定性确认和取消。
 - 会话隔离。
 
-### Memory V2：下一步长期偏好
+### Memory V2：已实现
 
 1. 完成基础用户身份或稳定的开发用户 ID。
 2. 新增 `user_memory` 和 `memory_change_log`。
@@ -362,7 +417,27 @@ Session Memory。Session Memory 使用追加式事件日志，通过视图向模
 
 暂不优先实现预测用户行为。
 
-## 14. 验收标准
+## 14. 当前实现结果
+
+截至 2026-12-03：
+
+- 最近 10 轮保留完整消息。
+- 超过 10 轮后生成滚动摘要，并在每累计 5 轮时更新。
+- 支持最近车辆操作查询和界面候选项指代。
+- 支持默认空调温度、座椅通风、回答风格三项长期偏好。
+- 明确偏好直接保存，推断偏好进入 `memory_candidate` 等待确认。
+- 支持查看、修改、删除、确认、拒绝和暂停记忆。
+- 手机端增加“AI 记忆”管理页。
+- 长期记忆按 `user_id + vehicle_id + memory_key` 唯一和作用域隔离。
+- 30 轮评测 30/30 成功，input token 在约 1,048～1,198 区间趋于稳定。
+
+实际实现采用自定义 Session Summary，不立即迁移 Spring AI Session Memory，原因仍
+是现有 `assistant_message`、待确认任务和评测证据需要保持可审计、可查询。
+
+当前认证仍是 `demo-user`。正式多用户上线前，必须把 Controller 中的开发用户替换
+为服务端认证主体，并增加车辆绑定检查。
+
+## 15. 验收标准
 
 Memory V2 至少验证：
 

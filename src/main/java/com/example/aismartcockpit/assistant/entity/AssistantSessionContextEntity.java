@@ -34,6 +34,21 @@ public class AssistantSessionContextEntity {
 	@Column(name = "last_command_id", length = 64)
 	private String lastCommandId;
 
+	@Column(name = "active_item_type", length = 32)
+	private String activeItemType;
+
+	@Column(name = "active_items_json", columnDefinition = "LONGTEXT")
+	private String activeItemsJson;
+
+	@Column(name = "active_index")
+	private Integer activeIndex;
+
+	@Column(name = "active_items_updated_at")
+	private LocalDateTime activeItemsUpdatedAt;
+
+	@Column(name = "last_successful_command_id", length = 64)
+	private String lastSuccessfulCommandId;
+
 	@Column(name = "updated_at", nullable = false)
 	private LocalDateTime updatedAt;
 
@@ -71,6 +86,23 @@ public class AssistantSessionContextEntity {
 		this.updatedAt = LocalDateTime.now();
 	}
 
+	public void recordSuccessfulCommand(String commandId) {
+		this.lastSuccessfulCommandId = commandId;
+		this.updatedAt = LocalDateTime.now();
+	}
+
+	public void recordPresentedItems(
+			String activeItemType,
+			String activeItemsJson,
+			Integer activeIndex
+	) {
+		this.activeItemType = activeItemType;
+		this.activeItemsJson = activeItemsJson;
+		this.activeIndex = activeIndex;
+		this.activeItemsUpdatedAt = LocalDateTime.now();
+		this.updatedAt = LocalDateTime.now();
+	}
+
 	public boolean hasPendingAction() {
 		return state == AssistantSessionState.AWAITING_CONFIRMATION
 				&& pendingTool != null
@@ -103,6 +135,26 @@ public class AssistantSessionContextEntity {
 
 	public String getLastCommandId() {
 		return lastCommandId;
+	}
+
+	public String getActiveItemType() {
+		return activeItemType;
+	}
+
+	public String getActiveItemsJson() {
+		return activeItemsJson;
+	}
+
+	public Integer getActiveIndex() {
+		return activeIndex;
+	}
+
+	public LocalDateTime getActiveItemsUpdatedAt() {
+		return activeItemsUpdatedAt;
+	}
+
+	public String getLastSuccessfulCommandId() {
+		return lastSuccessfulCommandId;
 	}
 
 	public LocalDateTime getUpdatedAt() {

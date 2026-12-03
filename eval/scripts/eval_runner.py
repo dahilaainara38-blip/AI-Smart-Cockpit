@@ -72,7 +72,39 @@ def write_csv(path, turns):
             )
 
 
-def write_token_curve(path, turns):
+def detect_plateau(turns, minimum_turn=10, window=5, tolerance=0.15):
+    llm_turns = [
+        turn for turn in turns if turn.get("llmCallCount", 0) > 0
+    ]
+    for index in range(minimum_turn - 1, len(llm_turns) - window + 1):
+        values = [
+            turn["inputTokens"]
+            for turn in llm_turns[index:]
+        ]
+        mean = sum(values) / len(values)
+        if mean <= 0:
+            continue
+        spread = max(values) - min(values)
+        if spread / mean <= tolerance:
+            return {
+                "reached": True,
+                "startTurn": llm_turns[index]["turn"],
+                "window": window,
+                "tolerance": tolerance,
+                "windowMinTokens": min(values),
+                "windowMaxTokens": max(values),
+                "windowMeanTokens": round(mean, 2),
+            }
+    return {
+        "reached": False,
+        "startTurn": None,
+        "window": window,
+        "tolerance": tolerance,
+        "reason": "no later token window stayed within the configured range",
+    }
+
+
+def write_token_curve(path, turns, plateau):
     width, height = 760, 340
     left, right, top, bottom = 60, 24, 28, 52
     values = [turn["inputTokens"] for turn in turns]
@@ -92,6 +124,20 @@ def write_token_curve(path, turns):
         f"<title>turn {index}: {value} tokens</title></circle>"
         for x, y, value, index in points
     )
+    if plateau["reached"]:
+        plateau_start_index = plateau["startTurn"] - 1
+        plateau_x = left + plateau_start_index * step
+        plateau_marker = f"""
+<rect x="{plateau_x:.1f}" y="{top}" width="{width - right - plateau_x:.1f}" height="{plot_height}" fill="#83c7c1" opacity="0.08"/>
+<line x1="{plateau_x:.1f}" y1="{top}" x2="{plateau_x:.1f}" y2="{top + plot_height}" stroke="#83c7c1" stroke-dasharray="4 4"/>
+<text x="{plateau_x + 8:.1f}" y="{top + 18}" fill="#83c7c1" font-size="11" font-family="monospace">PLATEAU FROM TURN {plateau['startTurn']}</text>
+"""
+    else:
+        plateau_marker = (
+            f'<text x="{width - right - 150}" y="{top + 18}" '
+            'fill="#dc955d" font-size="11" font-family="monospace">'
+            "PLATEAU NOT REACHED</text>"
+        )
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
 <rect width="100%" height="100%" fill="#071113"/>
 <line x1="{left}" y1="{top + plot_height}" x2="{width - right}" y2="{top + plot_height}" stroke="#64817e"/>
@@ -101,6 +147,7 @@ def write_token_curve(path, turns):
 <text x="{left - 8}" y="{top + plot_height + 20}" fill="#829b97" font-size="11" font-family="monospace">1</text>
 <polyline points="{polyline}" fill="none" stroke="#83c7c1" stroke-width="2"/>
 {circles}
+{plateau_marker}
 </svg>
 """
     path.write_text(svg, encoding="utf-8")
@@ -137,7 +184,8 @@ def main():
 
     write_jsonl(output_dir / "turns.jsonl", turns)
     write_csv(output_dir / "summary.csv", turns)
-    write_token_curve(output_dir / "token-curve.svg", turns)
+    plateau = detect_plateau(turns)
+    write_token_curve(output_dir / "token-curve.svg", turns, plateau)
     report = {
         "suite": suite["name"],
         "runId": run_id,
@@ -147,6 +195,7 @@ def main():
         "totalInputTokens": sum(turn["inputTokens"] for turn in turns),
         "totalOutputTokens": sum(turn["outputTokens"] for turn in turns),
         "totalLlmCalls": sum(turn["llmCallCount"] for turn in turns),
+        "plateau": plateau,
         "turns": turns,
     }
     (output_dir / "report.json").write_text(
@@ -155,6 +204,7 @@ def main():
     )
     print(f"runId: {run_id}")
     print(f"artifacts: {output_dir.resolve()}")
+    print(f"plateau: {json.dumps(plateau, ensure_ascii=False)}")
     return 0
 
 

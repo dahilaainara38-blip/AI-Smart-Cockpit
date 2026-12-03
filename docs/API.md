@@ -206,6 +206,13 @@ For dynamic inspection requests, `interpreter` can also be:
 - `DEEPSEEK_TOOL_CONFIRMATION`: Spring AI paused write tool calls before execution.
 - `DOMAIN_WORKFLOW`: Java queried a Mock domain and made any conditional decision
   without asking the language model to control the vehicle.
+- `MEMORY_SERVICE`: Java retrieved or updated session/long-term memory without
+  asking the model to execute a vehicle action.
+
+Assistant context keeps the latest 10 conversation turns. Older turns are folded
+into a bounded structured summary. Working memory also tracks current card
+options and recent commands for references such as “第二个” and
+“刚才最后设置了什么”.
 
 Cross-domain requests can return business cards and ordered domain/vehicle tool
 calls. For example:
@@ -395,6 +402,90 @@ Example event:
 
 The backend keeps the AccessKey and temporary NLS token. The browser never
 connects directly to Alibaba Cloud.
+
+## Memory service
+
+Long-term memories use the server-side development user during the current
+single-user demo. The browser never supplies `userId` or `vehicleId`.
+
+### List active memories
+
+```http
+GET /api/v1/memories
+```
+
+Each item contains:
+
+- `id`
+- `memoryKey`
+- structured `value`
+- human-readable `displayValue`
+- `source`: `EXPLICIT` or `INFERRED`
+- `status`
+- `confidence`
+- source session and timestamps
+
+Supported memory keys are:
+
+- `default_ac_temperature`
+- `preferred_seat_ventilation`
+- `assistant_response_style`
+
+### Pending candidates
+
+```http
+GET  /api/v1/memories/pending
+POST /api/v1/memories/candidates/{id}/confirm
+POST /api/v1/memories/candidates/{id}/reject
+```
+
+Inferred preferences are stored separately from active preferences. Confirming
+a candidate creates or replaces the scoped `ACTIVE` memory.
+
+### Edit or delete
+
+```http
+PUT    /api/v1/memories/{id}
+DELETE /api/v1/memories/{id}
+```
+
+`PUT` body is the structured value, for example:
+
+```json
+{
+  "temperature": 24,
+  "unit": "C"
+}
+```
+
+### Memory settings
+
+```http
+GET /api/v1/memories/settings
+PUT /api/v1/memories/settings
+```
+
+Request:
+
+```json
+{
+  "extractionEnabled": true,
+  "retrievalEnabled": true
+}
+```
+
+Disabling long-term memory does not disable the recent 10-turn session context,
+working memory or pending vehicle confirmation.
+
+### Context preview
+
+```http
+GET /api/v1/memories/context/{sessionId}
+```
+
+Returns the bounded summary, active preferences, recent operations and current
+working-memory items used for that session. This endpoint is intended for
+development evidence and report capture.
 
 ## Evaluation adapter
 

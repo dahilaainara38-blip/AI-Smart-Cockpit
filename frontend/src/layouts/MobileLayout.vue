@@ -117,6 +117,13 @@ function navClass(path: string) {
         </svg>
         <span>助手</span>
       </RouterLink>
+      <RouterLink to="/mobile/memory" :class="navClass('/mobile/memory')">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 5a3 3 0 0 1 6 0v1a3 3 0 0 1 4 2.83V10a3 3 0 0 1 1 5.83V17a3 3 0 0 1-3 3h-6a6 6 0 0 1-6-6V9a3 3 0 0 1 4-2.83Z" />
+          <path d="M9 10h6M9 14h4" />
+        </svg>
+        <span>记忆</span>
+      </RouterLink>
     </nav>
   </div>
 </template>
@@ -308,7 +315,7 @@ function navClass(path: string) {
 
 .mobile-nav {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
   padding: 7px 14px calc(8px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--mobile-line);

@@ -26,6 +26,11 @@ import com.example.aismartcockpit.common.error.BusinessException;
 import com.example.aismartcockpit.domain.model.DomainCard;
 import com.example.aismartcockpit.domain.model.DomainOutcome;
 import com.example.aismartcockpit.domain.service.CrossDomainOrchestrator;
+import com.example.aismartcockpit.memory.model.MemoryContext;
+import com.example.aismartcockpit.memory.model.MemoryTurnOutcome;
+import com.example.aismartcockpit.memory.service.MemoryContextBuilder;
+import com.example.aismartcockpit.memory.service.MemoryTurnService;
+import com.example.aismartcockpit.memory.service.SessionSummaryService;
 import com.example.aismartcockpit.vehicle.service.VehicleControlService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,6 +64,9 @@ public class AssistantService {
 	private final IntentInterpreter intentInterpreter;
 	private final ConfirmationInterpreter confirmationInterpreter;
 	private final CrossDomainOrchestrator crossDomainOrchestrator;
+	private final MemoryTurnService memoryTurnService;
+	private final MemoryContextBuilder memoryContextBuilder;
+	private final SessionSummaryService sessionSummaryService;
 	private final AgentRequestRouter requestRouter;
 	private final ObjectProvider<DynamicVehicleInspectionAgent> dynamicAgentProvider;
 	private final VehicleControlService vehicleControlService;
@@ -72,6 +80,9 @@ public class AssistantService {
 			IntentInterpreter intentInterpreter,
 			ConfirmationInterpreter confirmationInterpreter,
 			CrossDomainOrchestrator crossDomainOrchestrator,
+			MemoryTurnService memoryTurnService,
+			MemoryContextBuilder memoryContextBuilder,
+			SessionSummaryService sessionSummaryService,
 			AgentRequestRouter requestRouter,
 			ObjectProvider<DynamicVehicleInspectionAgent> dynamicAgentProvider,
 			VehicleControlService vehicleControlService,
@@ -84,6 +95,9 @@ public class AssistantService {
 		this.intentInterpreter = intentInterpreter;
 		this.confirmationInterpreter = confirmationInterpreter;
 		this.crossDomainOrchestrator = crossDomainOrchestrator;
+		this.memoryTurnService = memoryTurnService;
+		this.memoryContextBuilder = memoryContextBuilder;
+		this.sessionSummaryService = sessionSummaryService;
 		this.requestRouter = requestRouter;
 		this.dynamicAgentProvider = dynamicAgentProvider;
 		this.vehicleControlService = vehicleControlService;
@@ -121,7 +135,8 @@ public class AssistantService {
 		boolean pendingExpired = prepareContext(context);
 
 		List<ConversationTurn> recentMessages = recentConversation(session.getId());
-		messageRepository.saveAndFlush(new AssistantMessageEntity(
+		AssistantMessageEntity userMessage = messageRepository.saveAndFlush(
+				new AssistantMessageEntity(
 				session.getId(),
 				"USER",
 				message,
@@ -150,13 +165,53 @@ public class AssistantService {
 			);
 		}
 
+		MemoryTurnOutcome memoryOutcome = memoryTurnService.handle(
+				message,
+				DEMO_USER,
+				VEHICLE_ID,
+				session.getId(),
+				userMessage.getId()
+		);
+		if (memoryOutcome.handled()) {
+			if (memoryOutcome.actions().isEmpty()) {
+				return finishTurn(
+						session,
+						context,
+						memoryOutcome.reply(),
+						"MEMORY_SERVICE",
+						AgentIntent.memoryOperation(),
+						null,
+						null,
+						List.of()
+				);
+			}
+			return executePlan(
+					session,
+					context,
+					memoryOutcome.actions(),
+					currentTemperature(),
+					"MEMORY_SERVICE",
+					AgentIntent.executeActions(memoryOutcome.actions()),
+					idempotencyKey,
+					memoryOutcome.reply(),
+					memoryOutcome.reply(),
+					List.of()
+			);
+		}
+
 		int currentTemperature = currentTemperature();
+		MemoryContext memoryContext = memoryContextBuilder.build(
+				DEMO_USER,
+				VEHICLE_ID,
+				session.getId()
+		);
 		InterpretationContext interpretationContext = new InterpretationContext(
 				message,
 				currentTemperature,
 				recentMessages,
 				context.getPendingTool(),
-				readPendingParameters(context.getPendingParametersJson())
+				readPendingParameters(context.getPendingParametersJson()),
+				memoryContext
 		);
 		DomainOutcome domainOutcome =
 				crossDomainOrchestrator.route(interpretationContext);
@@ -365,6 +420,9 @@ public class AssistantService {
 
 		CommandExecutionResult lastCommand = commands.get(commands.size() - 1);
 		context.recordCommand(lastCommand.commandId());
+		if (lastCommand.status() == CommandStatus.SUCCEEDED) {
+			context.recordSuccessfulCommand(lastCommand.commandId());
+		}
 		contextRepository.saveAndFlush(context);
 		String toolName = actions.size() == 1
 				? actions.get(0).tool()
@@ -606,6 +664,15 @@ public class AssistantService {
 				toolName,
 				command == null ? null : command.commandId()
 		));
+		if (cards != null && !cards.isEmpty()) {
+			context.recordPresentedItems(
+					cards.get(0).type(),
+					writeActiveItems(cards),
+					0
+			);
+			contextRepository.saveAndFlush(context);
+		}
+		sessionSummaryService.updateIfNeeded(session.getId());
 		return new AssistantTurnResponse(
 				session.getId(),
 				reply,
@@ -657,7 +724,7 @@ public class AssistantService {
 
 	private List<ConversationTurn> recentConversation(String sessionId) {
 		List<AssistantMessageEntity> messages = new ArrayList<>(
-				messageRepository.findTop8BySessionIdOrderByCreatedAtDesc(sessionId)
+				messageRepository.findTop20BySessionIdOrderByCreatedAtDesc(sessionId)
 		);
 		Collections.reverse(messages);
 		return messages.stream()
@@ -666,6 +733,18 @@ public class AssistantService {
 						message.getContent()
 				))
 				.toList();
+	}
+
+	private String writeActiveItems(List<DomainCard> cards) {
+		var items = objectMapper.createArrayNode();
+		for (DomainCard card : cards) {
+			for (var item : card.items()) {
+				items.addObject()
+						.put("label", item.label())
+						.put("value", item.value());
+			}
+		}
+		return objectMapper.writeValueAsString(items);
 	}
 
 	private List<AgentAction> readPendingActions(
