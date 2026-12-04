@@ -107,6 +107,14 @@ public class MemoryContextBuilder {
 					: "关闭空调";
 			case SET_CLIMATE_MODE ->
 					"空调模式设为" + command.state().climate().mode();
+			case SET_CLIMATE_FAN_LEVEL ->
+					"风速设为"
+							+ command.state().climate().fanLevel() + "档";
+			case SET_AIR_CARE_MODE ->
+					"空气护理设为"
+							+ command.state().airCare().mode()
+							+ "，湿度"
+							+ command.state().airCare().humidity() + "%";
 			case SET_SEAT_VENTILATION ->
 					"座椅通风设为"
 							+ command.state().seat().ventilation() + "档";

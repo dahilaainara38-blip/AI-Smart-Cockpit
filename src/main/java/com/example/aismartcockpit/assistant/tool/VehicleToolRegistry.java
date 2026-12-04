@@ -19,16 +19,24 @@ import java.util.UUID;
 @Component
 public class VehicleToolRegistry {
 
-	private static final Map<String, CommandType> TOOL_TYPES = Map.of(
-			"set_climate_power", CommandType.SET_CLIMATE_POWER,
-			"set_climate_temperature", CommandType.SET_CLIMATE_TEMPERATURE,
-			"set_seat_ventilation", CommandType.SET_SEAT_VENTILATION,
-			"set_window_position", CommandType.SET_WINDOW_POSITION,
-			"set_ambient_light", CommandType.SET_AMBIENT_LIGHT,
-			"set_door_lock", CommandType.SET_DOOR_LOCK,
-			"set_climate_mode", CommandType.SET_CLIMATE_MODE,
-			"set_volume", CommandType.SET_VOLUME,
-			"set_media_playback", CommandType.SET_MEDIA_PLAYBACK
+	private static final Map<String, CommandType> TOOL_TYPES = Map.ofEntries(
+			Map.entry("set_climate_power", CommandType.SET_CLIMATE_POWER),
+			Map.entry(
+					"set_climate_temperature",
+					CommandType.SET_CLIMATE_TEMPERATURE
+			),
+			Map.entry("set_seat_ventilation", CommandType.SET_SEAT_VENTILATION),
+			Map.entry("set_window_position", CommandType.SET_WINDOW_POSITION),
+			Map.entry("set_ambient_light", CommandType.SET_AMBIENT_LIGHT),
+			Map.entry("set_door_lock", CommandType.SET_DOOR_LOCK),
+			Map.entry("set_climate_mode", CommandType.SET_CLIMATE_MODE),
+			Map.entry(
+					"set_climate_fan_level",
+					CommandType.SET_CLIMATE_FAN_LEVEL
+			),
+			Map.entry("set_air_care_mode", CommandType.SET_AIR_CARE_MODE),
+			Map.entry("set_volume", CommandType.SET_VOLUME),
+			Map.entry("set_media_playback", CommandType.SET_MEDIA_PLAYBACK)
 	);
 
 	private final VehicleControlService vehicleControlService;

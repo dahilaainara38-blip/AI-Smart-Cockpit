@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
+import { useAssistantStore } from "../stores/assistant";
 import { useVehicleStore } from "../stores/vehicle";
 
 const store = useVehicleStore();
+const assistantStore = useAssistantStore();
 const { state, commandPending } = storeToRefs(store);
 const volume = ref(35);
 
@@ -45,6 +47,13 @@ async function togglePlayback() {
     track: audio?.track || "城市夜航",
     artist: audio?.artist || "林间电台",
   });
+}
+
+async function nextArtist() {
+  const response = await assistantStore.send("换一个歌手");
+  if (response?.command) {
+    store.acceptCommand(response.command);
+  }
 }
 </script>
 
@@ -99,6 +108,14 @@ async function togglePlayback() {
       @click="togglePlayback"
     >
       {{ state?.audio.playing ? "暂停播放" : "播放推荐音乐" }}
+    </button>
+    <button
+      class="playback-button"
+      type="button"
+      :disabled="assistantStore.pending"
+      @click="nextArtist"
+    >
+      {{ assistantStore.pending ? "正在切换" : "换一个歌手" }}
     </button>
   </div>
 </template>

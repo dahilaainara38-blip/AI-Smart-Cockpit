@@ -20,6 +20,7 @@ const selectedTemperature = ref(24);
 const windowPercent = ref(0);
 const brightness = ref(40);
 const volume = ref(35);
+const fanLevel = ref(2);
 const unlockArmed = ref(false);
 let unlockTimer: number | undefined;
 
@@ -63,6 +64,16 @@ watch(
   { immediate: true },
 );
 
+watch(
+  () => state.value?.climate.fanLevel,
+  (value) => {
+    if (typeof value === "number") {
+      fanLevel.value = value;
+    }
+  },
+  { immediate: true },
+);
+
 const temperatureChanged = computed(
   () =>
     !state.value ||
@@ -100,6 +111,20 @@ async function toggleClimatePower() {
 
 async function setSeatVentilation(level: number) {
   await vehicleStore.sendCommand("SET_SEAT_VENTILATION", { level });
+}
+
+async function applyFanLevel() {
+  await vehicleStore.sendCommand("SET_CLIMATE_FAN_LEVEL", {
+    level: fanLevel.value,
+  });
+}
+
+async function humidify() {
+  await vehicleStore.sendCommand("SET_AIR_CARE_MODE", {
+    mode: "HUMIDIFY",
+    humidity: 55,
+    ionizer: false,
+  });
 }
 
 async function applyWindows() {
@@ -314,6 +339,50 @@ onBeforeUnmount(() => {
             <small>{{ level === 1 ? "关闭" : "档" }}</small>
           </button>
         </div>
+      </article>
+
+      <article class="control-card">
+        <div class="card-heading">
+          <span>风速</span>
+          <small>当前 {{ state?.climate.fanLevel ?? 0 }} 档</small>
+        </div>
+        <div class="level-grid fan-level-grid">
+          <button
+            v-for="level in 6"
+            :key="level"
+            type="button"
+            :class="{ active: fanLevel === level - 1 }"
+            :disabled="commandPending"
+            @click="fanLevel = level - 1"
+          >
+            <span>{{ level - 1 }}</span>
+            <small>{{ level === 1 ? "关闭" : "档" }}</small>
+          </button>
+        </div>
+        <button
+          class="primary-action"
+          type="button"
+          :disabled="commandPending || fanLevel === state?.climate.fanLevel"
+          @click="applyFanLevel"
+        >
+          应用风速
+        </button>
+      </article>
+
+      <article class="control-card air-care-card">
+        <div>
+          <span>AIR CARE</span>
+          <strong>{{ state?.airCare.mode ?? "AUTO" }}</strong>
+          <small>湿度 {{ state?.airCare.humidity ?? "--" }}%</small>
+        </div>
+        <button
+          class="primary-action"
+          type="button"
+          :disabled="commandPending"
+          @click="humidify"
+        >
+          开启加湿
+        </button>
       </article>
     </section>
 
@@ -752,6 +821,37 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
+}
+
+.fan-level-grid {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.fan-level-grid button {
+  min-height: 52px;
+}
+
+.air-care-card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.air-care-card > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.air-care-card span,
+.air-care-card small {
+  color: var(--mobile-muted);
+  font-size: 0.54rem;
+}
+
+.air-care-card .primary-action {
+  width: auto;
+  min-width: 96px;
 }
 
 .level-grid button {

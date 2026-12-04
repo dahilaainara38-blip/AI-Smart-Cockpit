@@ -84,6 +84,18 @@ public class SimulatedVehicleAdapter implements VehicleDeviceAdapter {
 			case "SET_CLIMATE_MODE" -> state.withClimateMode(
 					command.parameters().path("mode").asString()
 			);
+			case "SET_CLIMATE_FAN_LEVEL" -> state.withClimateFanLevel(
+					command.parameters().path("level").asInt()
+			);
+			case "SET_AIR_CARE_MODE" -> state.withAirCare(
+					command.parameters().path("mode").asString(),
+					command.parameters().get("humidity") == null
+							? state.airCare().humidity()
+							: command.parameters().path("humidity").asInt(),
+					command.parameters().get("ionizer") == null
+							? state.airCare().ionizer()
+							: command.parameters().path("ionizer").asBoolean()
+			);
 			case "SET_VOLUME" -> state.withVolume(
 					command.parameters().get("volume") == null
 							? state.audio().volume()

@@ -40,6 +40,12 @@ export interface AudioState {
   artist: string;
 }
 
+export interface AirCareState {
+  mode: "AUTO" | "HUMIDIFY" | "CLEAN";
+  humidity: number;
+  ionizer: boolean;
+}
+
 export interface VehicleState {
   vehicleId: string;
   online: boolean;
@@ -52,6 +58,7 @@ export interface VehicleState {
   windows: WindowState;
   ambientLight: AmbientLightState;
   audio: AudioState;
+  airCare: AirCareState;
 }
 
 export interface VehicleStatusResponse {
@@ -67,6 +74,8 @@ export type CommandType =
   | "SET_AMBIENT_LIGHT"
   | "SET_DOOR_LOCK"
   | "SET_CLIMATE_MODE"
+  | "SET_CLIMATE_FAN_LEVEL"
+  | "SET_AIR_CARE_MODE"
   | "SET_VOLUME"
   | "SET_MEDIA_PLAYBACK";
 

@@ -290,4 +290,33 @@ class VehicleControlServiceTests {
 		assertThat(media.state().audio().playing()).isTrue();
 		assertThat(media.state().audio().track()).isEqualTo("城市夜航");
 	}
+
+	@Test
+	void supportsFanLevelAndAirCareCommands() throws Exception {
+		CommandExecutionResult fan = vehicleControlService.executeCommand(
+				"CAR-001",
+				new CreateVehicleCommandRequest(
+						CommandType.SET_CLIMATE_FAN_LEVEL,
+						objectMapper.readTree("{\"level\":4}")
+				),
+				"test-user",
+				"fan-level-command"
+		);
+		CommandExecutionResult airCare = vehicleControlService.executeCommand(
+				"CAR-001",
+				new CreateVehicleCommandRequest(
+						CommandType.SET_AIR_CARE_MODE,
+						objectMapper.readTree(
+								"{\"mode\":\"HUMIDIFY\",\"humidity\":55}"
+						)
+				),
+				"test-user",
+				"air-care-command"
+		);
+
+		assertThat(fan.state().climate().fanLevel()).isEqualTo(4);
+		assertThat(airCare.state().airCare().mode())
+				.isEqualTo("HUMIDIFY");
+		assertThat(airCare.state().airCare().humidity()).isEqualTo(55);
+	}
 }

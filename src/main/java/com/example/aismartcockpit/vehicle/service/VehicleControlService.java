@@ -44,6 +44,7 @@ public class VehicleControlService {
 
 	private static final int MIN_TEMPERATURE = 16;
 	private static final int MAX_TEMPERATURE = 30;
+	private static final int MAX_FAN_LEVEL = 5;
 	private static final Pattern HEX_COLOR = Pattern.compile("^#[0-9A-Fa-f]{6}$");
 	private static final Set<String> CLIMATE_MODES = Set.of(
 			"AUTO",
@@ -51,6 +52,11 @@ public class VehicleControlService {
 			"HEAT",
 			"DRY",
 			"FAN"
+	);
+	private static final Set<String> AIR_CARE_MODES = Set.of(
+			"AUTO",
+			"HUMIDIFY",
+			"CLEAN"
 	);
 
 	private final VehicleRepository vehicleRepository;
@@ -297,6 +303,12 @@ public class VehicleControlService {
 			case SET_AMBIENT_LIGHT -> validateAmbientLight(request.parameters());
 			case SET_DOOR_LOCK -> validateDoorLock(request.parameters());
 			case SET_CLIMATE_MODE -> validateClimateMode(request.parameters());
+			case SET_CLIMATE_FAN_LEVEL -> validateFanLevel(
+					request.parameters()
+			);
+			case SET_AIR_CARE_MODE -> validateAirCare(
+					request.parameters()
+			);
 			case SET_VOLUME -> validateVolume(request.parameters());
 			case SET_MEDIA_PLAYBACK -> validateMediaPlayback(
 					request.parameters()
@@ -444,6 +456,52 @@ public class VehicleControlService {
 			throw new BusinessException(
 					"INVALID_CLIMATE_MODE",
 					"climate mode must be AUTO, COOL, HEAT, DRY or FAN",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+	}
+
+	private void validateFanLevel(JsonNode parameters) {
+		JsonNode level = parameters.get("level");
+		if (level == null
+				|| !level.isIntegralNumber()
+				|| level.asInt() < 0
+				|| level.asInt() > MAX_FAN_LEVEL) {
+			throw new BusinessException(
+					"INVALID_FAN_LEVEL",
+					"fan level must be between 0 and " + MAX_FAN_LEVEL,
+					HttpStatus.BAD_REQUEST
+			);
+		}
+	}
+
+	private void validateAirCare(JsonNode parameters) {
+		JsonNode mode = parameters.get("mode");
+		JsonNode humidity = parameters.get("humidity");
+		JsonNode ionizer = parameters.get("ionizer");
+		if (mode == null
+				|| !mode.isString()
+				|| !AIR_CARE_MODES.contains(mode.asString())) {
+			throw new BusinessException(
+					"INVALID_AIR_CARE_MODE",
+					"air care mode must be AUTO, HUMIDIFY or CLEAN",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+		if (humidity != null
+				&& (!humidity.isIntegralNumber()
+						|| humidity.asInt() < 20
+						|| humidity.asInt() > 80)) {
+			throw new BusinessException(
+					"INVALID_AIR_CARE_HUMIDITY",
+					"air care humidity must be between 20 and 80",
+					HttpStatus.BAD_REQUEST
+			);
+		}
+		if (ionizer != null && !ionizer.isBoolean()) {
+			throw new BusinessException(
+					"INVALID_AIR_CARE_IONIZER",
+					"air care ionizer must be a boolean",
 					HttpStatus.BAD_REQUEST
 			);
 		}

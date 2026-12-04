@@ -11,6 +11,7 @@ const MAX_TEMPERATURE = 30;
 const store = useVehicleStore();
 const { state, commandPending, error } = storeToRefs(store);
 const selectedTemperature = ref(24);
+const selectedFanLevel = ref(2);
 const activePanel = ref<"climate" | "cabin" | "audio">("climate");
 
 watch(
@@ -18,6 +19,16 @@ watch(
   (temperature) => {
     if (typeof temperature === "number") {
       selectedTemperature.value = temperature;
+    }
+  },
+  { immediate: true },
+);
+
+watch(
+  () => state.value?.climate.fanLevel,
+  (level) => {
+    if (typeof level === "number") {
+      selectedFanLevel.value = level;
     }
   },
   { immediate: true },
@@ -57,6 +68,20 @@ function adjust(delta: number) {
 
 async function applyTemperature() {
   await store.applyTemperature(selectedTemperature.value);
+}
+
+async function applyFanLevel() {
+  await store.sendCommand("SET_CLIMATE_FAN_LEVEL", {
+    level: selectedFanLevel.value,
+  });
+}
+
+async function humidify() {
+  await store.sendCommand("SET_AIR_CARE_MODE", {
+    mode: "HUMIDIFY",
+    humidity: 55,
+    ionizer: false,
+  });
 }
 </script>
 
@@ -149,6 +174,44 @@ async function applyTemperature() {
       </button>
     </div>
 
+    <div class="climate-aux">
+      <div>
+        <span>FAN LEVEL</span>
+        <div class="fan-levels">
+          <button
+            v-for="level in 6"
+            :key="level"
+            type="button"
+            :class="{ active: selectedFanLevel === level - 1 }"
+            :disabled="commandPending"
+            @click="selectedFanLevel = level - 1"
+          >
+            {{ level - 1 }}
+          </button>
+        </div>
+      </div>
+      <button
+        class="fan-apply"
+        type="button"
+        :disabled="commandPending || selectedFanLevel === state?.climate.fanLevel"
+        @click="applyFanLevel"
+      >
+        应用风速
+      </button>
+    </div>
+    <div class="air-care">
+      <div>
+        <span>AIR CARE</span>
+        <strong>
+          {{ state?.airCare.mode ?? "AUTO" }} /
+          {{ state?.airCare.humidity ?? "--" }}%
+        </strong>
+      </div>
+      <button type="button" :disabled="commandPending" @click="humidify">
+        开启加湿
+      </button>
+    </div>
+
     <button
       class="apply-button"
       type="button"
@@ -230,6 +293,68 @@ async function applyTemperature() {
   display: flex;
   flex: 1;
   flex-direction: column;
+}
+
+.climate-aux,
+.air-care {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.climate-aux > div,
+.air-care > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.climate-aux span,
+.air-care span {
+  color: var(--text-muted);
+  font-family: var(--font-data);
+  font-size: 0.54rem;
+  letter-spacing: 0.09em;
+}
+
+.fan-levels {
+  display: flex;
+  gap: 3px;
+}
+
+.fan-levels button {
+  width: 25px;
+  height: 25px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-data);
+  font-size: 0.56rem;
+}
+
+.fan-levels button.active {
+  border-color: var(--copper);
+  color: var(--copper);
+}
+
+.fan-apply,
+.air-care button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line-bright);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.62rem;
+}
+
+.air-care strong {
+  font-family: var(--font-data);
+  font-size: 0.68rem;
+  font-weight: 500;
 }
 
 .climate-title {

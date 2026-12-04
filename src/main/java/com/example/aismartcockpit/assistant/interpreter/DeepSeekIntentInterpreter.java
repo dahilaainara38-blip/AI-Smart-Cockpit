@@ -41,6 +41,8 @@ public class DeepSeekIntentInterpreter implements IntentInterpreter {
 			set_ambient_light: combination of {"power": boolean}, {"color": "#RRGGBB"}, {"brightness": 0..100}
 			set_door_lock: {"locked": boolean}
 			set_climate_mode: {"mode": "AUTO|COOL|HEAT|DRY|FAN"}
+			set_climate_fan_level: {"level": 0..5}
+			set_air_care_mode: {"mode": "AUTO|HUMIDIFY|CLEAN", "humidity": 20..80, "ionizer": boolean}
 			set_volume: {"volume": 0..100, "muted": boolean} or {"delta": integer}
 			set_media_playback: {"playing": boolean, "track": "song title", "artist": "artist name"}
 

@@ -29,6 +29,16 @@ public class MockMusicService {
 						: TRACKS.get(0));
 	}
 
+	public MusicTrack nextDifferentArtist(String currentArtist) {
+		if (currentArtist == null || currentArtist.isBlank()) {
+			return TRACKS.get(0);
+		}
+		return TRACKS.stream()
+				.filter(track -> !currentArtist.equals(track.artist()))
+				.findFirst()
+				.orElse(TRACKS.get(0));
+	}
+
 	public DomainCard card(MusicTrack track, boolean playing) {
 		return new DomainCard(
 				"MUSIC",

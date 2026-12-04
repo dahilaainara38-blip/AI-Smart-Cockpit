@@ -41,12 +41,14 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.text.Normalizer;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Service
 public class AssistantService {
@@ -58,8 +60,12 @@ public class AssistantService {
 	private static final String CLIMATE_TOOL = "set_climate_temperature";
 	private static final String WORKFLOW_TOOL = "vehicle_workflow";
 	private static final String VOLUME_TOOL = "set_volume";
+	private static final String AIR_CARE_TOOL = "set_air_care_mode";
 	private static final int MAX_ACTIONS = 5;
 	private static final Duration PENDING_TTL = Duration.ofMinutes(2);
+	private static final Pattern DRY_THROAT = Pattern.compile(
+			".*(?:嗓子|喉咙).{0,4}干.*"
+	);
 
 	private final IntentInterpreter intentInterpreter;
 	private final ConfirmationInterpreter confirmationInterpreter;
@@ -255,6 +261,18 @@ public class AssistantService {
 					domainOutcome.cards()
 			);
 		}
+		if (isDryThroatRequest(message)) {
+			AgentIntent comfortIntent =
+					AgentIntent.proposeActions(List.of(defaultHumidifyAction()));
+			return proposePlan(
+					session,
+					context,
+					comfortIntent.actions(),
+					currentTemperature,
+					"RULE_BASED",
+					comfortIntent
+			);
+		}
 		InterpretationResult interpretation = interpret(
 				message,
 				interpretationContext,
@@ -320,6 +338,22 @@ public class AssistantService {
 				null,
 				null,
 				List.of()
+		);
+	}
+
+	private boolean isDryThroatRequest(String message) {
+		String normalized = Normalizer.normalize(message, Normalizer.Form.NFKC)
+				.replaceAll("\\s+", "");
+		return DRY_THROAT.matcher(normalized).matches();
+	}
+
+	private AgentAction defaultHumidifyAction() {
+		return new AgentAction(
+				AIR_CARE_TOOL,
+				objectMapper.createObjectNode()
+						.put("mode", "HUMIDIFY")
+						.put("humidity", 55)
+						.put("ionizer", false)
 		);
 	}
 
@@ -856,6 +890,10 @@ public class AssistantService {
 					+ (parameters.path("locked").asBoolean() ? "锁定" : "解锁");
 			case "set_climate_mode" -> prefix + "把空调切换到"
 					+ climateModeLabel(parameters.path("mode").asString());
+			case "set_climate_fan_level" -> prefix + "把风速设置为"
+					+ parameters.path("level").asInt() + "档";
+			case "set_air_care_mode" -> prefix + "把空气护理设置为"
+					+ airCareModeLabel(parameters.path("mode").asString());
 			case "set_volume" -> prefix + "把音量设置为"
 					+ parameters.path("volume").asInt() + "%";
 			case "set_media_playback" -> prefix
@@ -872,6 +910,14 @@ public class AssistantService {
 			case "COOL" -> "制冷模式";
 			case "HEAT" -> "制热模式";
 			case "FAN" -> "送风模式";
+			default -> "自动模式";
+		};
+	}
+
+	private String airCareModeLabel(String mode) {
+		return switch (mode) {
+			case "HUMIDIFY" -> "加湿模式";
+			case "CLEAN" -> "净化模式";
 			default -> "自动模式";
 		};
 	}

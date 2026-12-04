@@ -124,4 +124,28 @@ class DeepSeekIntentParserTests {
 				"set_media_playback"
 		);
 	}
+
+	@Test
+	void parsesFanLevelAndAirCareActions() {
+		AgentIntent intent = parser.parse("""
+				{
+				  "action":"EXECUTE_VEHICLE_ACTIONS",
+				  "actions":[
+				    {
+				      "tool":"set_climate_fan_level",
+				      "parameters":{"level":3}
+				    },
+				    {
+				      "tool":"set_air_care_mode",
+				      "parameters":{"mode":"HUMIDIFY","humidity":55}
+				    }
+				  ]
+				}
+				""");
+
+		assertThat(intent.actions()).extracting("tool").containsExactly(
+				"set_climate_fan_level",
+				"set_air_care_mode"
+		);
+	}
 }

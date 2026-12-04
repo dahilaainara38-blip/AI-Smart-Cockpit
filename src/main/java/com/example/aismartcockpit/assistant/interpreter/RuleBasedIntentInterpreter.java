@@ -34,6 +34,9 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 	private static final Pattern VOLUME = Pattern.compile(
 			"音量.{0,8}?(\\d{1,3})"
 	);
+	private static final Pattern FAN_LEVEL = Pattern.compile(
+			"(?:风速|风量).{0,8}?([0-5一二三四五])"
+	);
 
 	private final ObjectMapper objectMapper;
 
@@ -104,6 +107,20 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 			actions.add(climateMode("HEAT"));
 		}
 
+		Matcher fanMatcher = FAN_LEVEL.matcher(normalized);
+		if (fanMatcher.find()) {
+			actions.add(fanLevel(level(fanMatcher.group(1))));
+		}
+
+		if (normalized.contains("打开加湿")
+				|| normalized.contains("开启加湿")) {
+			actions.add(airCare("HUMIDIFY"));
+		}
+		else if (normalized.contains("打开空气净化")
+				|| normalized.contains("开启空气净化")) {
+			actions.add(airCare("CLEAN"));
+		}
+
 		Matcher volumeMatcher = VOLUME.matcher(normalized);
 		if (volumeMatcher.find()) {
 			actions.add(volume(Integer.parseInt(volumeMatcher.group(1)), false));
@@ -147,6 +164,11 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 		if (normalized.contains("有点冷") || normalized.contains("太冷")) {
 			return result(AgentIntent.proposeActions(List.of(
 					climateRelativeTemperature(1)
+			)));
+		}
+		if (normalized.matches(".*(?:嗓子|喉咙).{0,4}干.*")) {
+			return result(AgentIntent.proposeActions(List.of(
+					airCare("HUMIDIFY")
 			)));
 		}
 		return result(AgentIntent.unsupported());
@@ -210,6 +232,22 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 		);
 	}
 
+	private AgentAction fanLevel(int level) {
+		return new AgentAction(
+				"set_climate_fan_level",
+				objectMapper.createObjectNode().put("level", level)
+		);
+	}
+
+	private AgentAction airCare(String mode) {
+		return new AgentAction(
+				"set_air_care_mode",
+				objectMapper.createObjectNode()
+						.put("mode", mode)
+						.put("humidity", "HUMIDIFY".equals(mode) ? 55 : 45)
+		);
+	}
+
 	private AgentAction volume(int volume, boolean muted) {
 		return new AgentAction(
 				"set_volume",
@@ -238,6 +276,8 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 			case "一" -> 1;
 			case "二" -> 2;
 			case "三" -> 3;
+			case "四" -> 4;
+			case "五" -> 5;
 			default -> Integer.parseInt(value);
 		};
 	}

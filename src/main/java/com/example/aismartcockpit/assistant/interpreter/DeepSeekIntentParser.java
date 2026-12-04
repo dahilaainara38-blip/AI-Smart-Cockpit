@@ -21,6 +21,8 @@ public class DeepSeekIntentParser {
 			"set_ambient_light",
 			"set_door_lock",
 			"set_climate_mode",
+			"set_climate_fan_level",
+			"set_air_care_mode",
 			"set_volume",
 			"set_media_playback"
 	);

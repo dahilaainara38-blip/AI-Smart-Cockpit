@@ -63,6 +63,8 @@ Additional white-listed command types:
 | `SET_AMBIENT_LIGHT` | combination of `power`, hex `color`, `brightness` 0–100 |
 | `SET_DOOR_LOCK` | `locked` boolean |
 | `SET_CLIMATE_MODE` | `mode`: `AUTO`, `COOL`, `HEAT`, `DRY`, `FAN` |
+| `SET_CLIMATE_FAN_LEVEL` | `level` 0–5 |
+| `SET_AIR_CARE_MODE` | `mode`: `AUTO`, `HUMIDIFY`, `CLEAN`; optional `humidity` 20–80 and `ionizer` |
 | `SET_VOLUME` | combination of `volume` 0–100 and `muted` boolean |
 | `SET_MEDIA_PLAYBACK` | `playing`, mock `track`, mock `artist` |
 

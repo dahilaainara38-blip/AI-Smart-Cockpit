@@ -129,6 +129,44 @@ public class VehicleWriteTools {
 	}
 
 	@Tool(
+			name = "set_climate_fan_level",
+			description = "Set climate fan level from 0 to 5",
+			requiresConfirmation = true
+	)
+	public String setClimateFanLevel(
+			@ToolParam(description = "fan level from 0 to 5") int level,
+			ToolContext context
+	) {
+		return execute(
+				"set_climate_fan_level",
+				Map.of("level", level),
+				context
+		);
+	}
+
+	@Tool(
+			name = "set_air_care_mode",
+			description = "Set air care mode and humidity",
+			requiresConfirmation = true
+	)
+	public String setAirCareMode(
+			@ToolParam(description = "AUTO, HUMIDIFY or CLEAN") String mode,
+			@ToolParam(description = "humidity from 20 to 80") int humidity,
+			@ToolParam(description = "ionizer enabled") boolean ionizer,
+			ToolContext context
+	) {
+		return execute(
+				"set_air_care_mode",
+				Map.of(
+						"mode", mode,
+						"humidity", humidity,
+						"ionizer", ionizer
+				),
+				context
+		);
+	}
+
+	@Tool(
 			name = "set_volume",
 			description = "Set or mute cabin audio volume",
 			requiresConfirmation = true

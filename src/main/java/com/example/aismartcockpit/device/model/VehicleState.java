@@ -11,7 +11,8 @@ public record VehicleState(
 		DoorState doors,
 		WindowState windows,
 		AmbientLightState ambientLight,
-		AudioState audio
+		AudioState audio,
+		AirCareState airCare
 ) {
 
 	public VehicleState {
@@ -20,6 +21,7 @@ public record VehicleState(
 				? AmbientLightState.initial()
 				: ambientLight;
 		audio = audio == null ? AudioState.initial() : audio;
+		airCare = airCare == null ? AirCareState.initial() : airCare;
 	}
 
 	public VehicleState withClimateTemperature(int temperature) {
@@ -39,7 +41,8 @@ public record VehicleState(
 				doors,
 				windows,
 				ambientLight,
-				audio
+				audio,
+				airCare
 		);
 	}
 
@@ -60,7 +63,8 @@ public record VehicleState(
 				doors,
 				windows,
 				ambientLight,
-				audio
+				audio,
+				airCare
 		);
 	}
 
@@ -76,7 +80,8 @@ public record VehicleState(
 				doors,
 				windows,
 				ambientLight,
-				audio
+				audio,
+				airCare
 		);
 	}
 
@@ -92,7 +97,8 @@ public record VehicleState(
 				new DoorState(locked),
 				windows,
 				ambientLight,
-				audio
+				audio,
+				airCare
 		);
 	}
 
@@ -108,7 +114,8 @@ public record VehicleState(
 				doors,
 				windows.withPosition(position, percent),
 				ambientLight,
-				audio
+				audio,
+				airCare
 		);
 	}
 
@@ -128,7 +135,8 @@ public record VehicleState(
 				doors,
 				windows,
 				new AmbientLightState(power, color, brightness),
-				audio
+				audio,
+				airCare
 		);
 	}
 
@@ -149,7 +157,8 @@ public record VehicleState(
 				doors,
 				windows,
 				ambientLight,
-				audio
+				audio,
+				airCare
 		);
 	}
 
@@ -171,7 +180,8 @@ public record VehicleState(
 						audio.playing(),
 						audio.track(),
 						audio.artist()
-				)
+				),
+				airCare
 		);
 	}
 
@@ -197,7 +207,51 @@ public record VehicleState(
 						playing,
 						track,
 						artist
-				)
+				),
+				airCare
+		);
+	}
+
+	public VehicleState withClimateFanLevel(int fanLevel) {
+		return new VehicleState(
+				vehicleId,
+				online,
+				powerState,
+				parkingState,
+				batteryLevel,
+				new ClimateState(
+						climate.power(),
+						climate.temperature(),
+						fanLevel,
+						climate.mode()
+				),
+				seat,
+				doors,
+				windows,
+				ambientLight,
+				audio,
+				airCare
+		);
+	}
+
+	public VehicleState withAirCare(
+			String mode,
+			int humidity,
+			boolean ionizer
+	) {
+		return new VehicleState(
+				vehicleId,
+				online,
+				powerState,
+				parkingState,
+				batteryLevel,
+				climate,
+				seat,
+				doors,
+				windows,
+				ambientLight,
+				audio,
+				new AirCareState(mode, humidity, ionizer)
 		);
 	}
 }

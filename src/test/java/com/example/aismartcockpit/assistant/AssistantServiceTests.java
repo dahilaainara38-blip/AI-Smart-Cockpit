@@ -12,6 +12,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlConfig;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 
 import java.time.LocalDateTime;
 
@@ -195,6 +196,78 @@ class AssistantServiceTests {
 					assertThat(card.type()).isEqualTo("RESTAURANTS");
 					assertThat(card.items()).hasSize(3);
 				});
+	}
+
+	@Test
+	void fanLevelRequestUpdatesClimateState() {
+		AssistantTurnResponse response = assistantService.handleTurn(
+				"把风速调到3档",
+				null,
+				"fan-level-three"
+		);
+
+		assertThat(response.toolName())
+				.isEqualTo("set_climate_fan_level");
+		assertThat(response.command()).isNotNull();
+		assertThat(response.command().status())
+				.isEqualTo(CommandStatus.SUCCEEDED);
+		assertThat(response.command().state().climate().fanLevel())
+				.isEqualTo(3);
+	}
+
+	@Test
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
+	void nextSingerSwitchesAwayFromCurrentArtist() {
+		AssistantTurnResponse first = assistantService.handleTurn(
+				"播放音乐",
+				null,
+				"music-first"
+		);
+		String firstArtist = first.command().state().audio().artist();
+
+		AssistantTurnResponse switched = assistantService.handleTurn(
+				"换一个歌手",
+				first.sessionId(),
+				"music-next-artist"
+		);
+
+		assertThat(switched.interpreter()).isEqualTo("DOMAIN_WORKFLOW");
+		assertThat(switched.command()).isNotNull();
+		assertThat(switched.command().status())
+				.isEqualTo(CommandStatus.SUCCEEDED);
+		assertThat(switched.command().state().audio().playing()).isTrue();
+		assertThat(switched.command().state().audio().artist())
+				.isNotEqualTo(firstArtist);
+		assertThat(switched.cards()).extracting("type")
+				.containsExactly("MUSIC");
+	}
+
+	@Test
+	void dryThroatRequiresConfirmationBeforeHumidifying() {
+		AssistantTurnResponse proposed = assistantService.handleTurn(
+				"我嗓子有点干",
+				null,
+				null
+		);
+
+		assertThat(proposed.sessionState())
+				.isEqualTo("AWAITING_CONFIRMATION");
+		assertThat(proposed.command()).isNull();
+		assertThat(proposed.reply()).contains("加湿");
+
+		AssistantTurnResponse confirmed = assistantService.handleTurn(
+				"可以",
+				proposed.sessionId(),
+				"humidify-confirmation"
+		);
+
+		assertThat(confirmed.command()).isNotNull();
+		assertThat(confirmed.command().status())
+				.isEqualTo(CommandStatus.SUCCEEDED);
+		assertThat(confirmed.command().state().airCare().mode())
+				.isEqualTo("HUMIDIFY");
+		assertThat(confirmed.command().state().airCare().humidity())
+				.isEqualTo(55);
 	}
 
 	@Test

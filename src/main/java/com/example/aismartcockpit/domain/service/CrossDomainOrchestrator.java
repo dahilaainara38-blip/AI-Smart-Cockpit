@@ -12,6 +12,8 @@ import com.example.aismartcockpit.domain.service.MockRestaurantService.Restauran
 import com.example.aismartcockpit.domain.service.MockWeatherService.WeatherResult;
 import com.example.aismartcockpit.eval.model.EvalToolCall;
 import com.example.aismartcockpit.eval.trace.EvalTraceContext;
+import com.example.aismartcockpit.device.model.AudioState;
+import com.example.aismartcockpit.vehicle.service.VehicleControlService;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -25,6 +27,7 @@ import java.util.regex.Pattern;
 @Service
 public class CrossDomainOrchestrator {
 
+	private static final String VEHICLE_ID = "CAR-001";
 	private static final Pattern TEMPERATURE = Pattern.compile(
 			"(?:空调|温度).{0,8}?(\\d{1,2})\\s*(?:度|℃)"
 	);
@@ -45,11 +48,18 @@ public class CrossDomainOrchestrator {
 			"别放音乐",
 			"不要放音乐"
 	);
+	private static final List<String> MUSIC_SWITCH_MARKERS = List.of(
+			"换一个歌手",
+			"换个歌手",
+			"换一首",
+			"下一首"
+	);
 
 	private final MockWeatherService weatherService;
 	private final MockMusicService musicService;
 	private final MockRestaurantService restaurantService;
 	private final RuleBasedIntentInterpreter ruleInterpreter;
+	private final VehicleControlService vehicleControlService;
 	private final ObjectMapper objectMapper;
 
 	public CrossDomainOrchestrator(
@@ -57,12 +67,14 @@ public class CrossDomainOrchestrator {
 			MockMusicService musicService,
 			MockRestaurantService restaurantService,
 			RuleBasedIntentInterpreter ruleInterpreter,
+			VehicleControlService vehicleControlService,
 			ObjectMapper objectMapper
 	) {
 		this.weatherService = weatherService;
 		this.musicService = musicService;
 		this.restaurantService = restaurantService;
 		this.ruleInterpreter = ruleInterpreter;
+		this.vehicleControlService = vehicleControlService;
 		this.objectMapper = objectMapper;
 	}
 
@@ -74,7 +86,8 @@ public class CrossDomainOrchestrator {
 				|| message.contains("美食")
 				|| message.contains("附近吃");
 		boolean musicRequested = hasAny(message, MUSIC_START_MARKERS)
-				|| hasAny(message, MUSIC_STOP_MARKERS);
+				|| hasAny(message, MUSIC_STOP_MARKERS)
+				|| hasAny(message, MUSIC_SWITCH_MARKERS);
 		boolean conditionalWeather = (message.contains("如果")
 				|| message.contains("要是"))
 				&& message.contains("下雨");
@@ -135,11 +148,15 @@ public class CrossDomainOrchestrator {
 		}
 
 		if (musicRequested) {
-			boolean playing = !hasAny(message, MUSIC_STOP_MARKERS);
-			MusicTrack track = musicService.search(message);
+			boolean switching = hasAny(message, MUSIC_SWITCH_MARKERS);
+			boolean playing = switching
+					|| !hasAny(message, MUSIC_STOP_MARKERS);
+			MusicTrack track = switching
+					? musicService.nextDifferentArtist(currentArtist())
+					: musicService.search(message);
 			long started = System.nanoTime();
 			recordDomainTool(
-					"search_music",
+					switching ? "switch_music_artist" : "search_music",
 					objectMapper.createObjectNode().put("query", message),
 					track,
 					started
@@ -147,7 +164,10 @@ public class CrossDomainOrchestrator {
 			actions.add(mediaAction(playing, track));
 			cards.add(musicService.card(track, playing));
 			replies.add(playing
-					? "开始播放" + track.title() + "。"
+					? (switching
+							? "已切换到" + track.artist() + "的"
+									+ track.title() + "。"
+							: "开始播放" + track.title() + "。")
 					: "已暂停音乐。");
 		}
 
@@ -277,6 +297,13 @@ public class CrossDomainOrchestrator {
 						.put("track", track.title())
 						.put("artist", track.artist())
 		);
+	}
+
+	private String currentArtist() {
+		AudioState audio = vehicleControlService.getStatus(VEHICLE_ID)
+				.state()
+				.audio();
+		return audio.artist();
 	}
 
 	private AgentAction climateModeAction(String mode) {
