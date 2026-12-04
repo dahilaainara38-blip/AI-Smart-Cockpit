@@ -313,7 +313,8 @@ public class AssistantService {
 		return finishTurn(
 				session,
 				context,
-				"目前可以控制空调温度、空调开关和座椅通风，例如“把空调调到24度并打开座椅通风”。",
+				"目前可以控制空调、座椅、车窗、氛围灯、门锁、音量和音乐，"
+						+ "也可以查询天气和附近餐厅。",
 				interpretation.source(),
 				intent,
 				null,

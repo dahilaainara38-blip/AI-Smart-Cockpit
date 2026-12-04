@@ -37,21 +37,6 @@ public class TraceCapturingAdvisor implements CallAdvisor {
 				))
 				.toList();
 		long started = System.nanoTime();
-		String injectedFault = EvalTraceContext.consumeLlmFault();
-		if (injectedFault != null) {
-			EvalTraceContext.recordModelCall(new EvalModelCall(
-					callIndex,
-					"INJECTED",
-					messages,
-					0,
-					0,
-					"FAILED",
-					injectedFault,
-					elapsedMillis(started)
-			));
-			throw new InjectedLlmException(injectedFault);
-		}
-
 		try {
 			ChatClientResponse response = chain.nextCall(request);
 			ChatResponse chatResponse = response.chatResponse();
@@ -110,5 +95,32 @@ public class TraceCapturingAdvisor implements CallAdvisor {
 		public InjectedLlmException(String faultType) {
 			super("evaluation fault injected: " + faultType);
 		}
+	}
+
+	public static String recordInjectedCall(
+			String systemPrompt,
+			String userPrompt
+	) {
+		String fault = EvalTraceContext.consumeLlmFault();
+		if (fault == null) {
+			return null;
+		}
+		EvalTraceContext.TraceState trace = EvalTraceContext.current();
+		if (trace != null) {
+			EvalTraceContext.recordModelCall(new EvalModelCall(
+					trace.modelCalls().size() + 1,
+					"INJECTED",
+					List.of(
+							new EvalMessage("system", systemPrompt),
+							new EvalMessage("user", userPrompt)
+					),
+					0,
+					0,
+					"FAILED",
+					fault,
+					0
+			));
+		}
+		return fault;
 	}
 }

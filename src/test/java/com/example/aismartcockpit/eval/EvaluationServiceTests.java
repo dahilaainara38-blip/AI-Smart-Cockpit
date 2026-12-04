@@ -99,4 +99,55 @@ class EvaluationServiceTests {
 		assertThat(response.vehicle().state().climate().mode())
 				.isEqualTo("DRY");
 	}
+
+	@Test
+	void llmTimeoutFallsBackAndKeepsTheTurnCommittable() {
+		var response = evaluationService.handleTurn(new EvalTurnRequest(
+				"把空调调到24度",
+				"RUN-EVAL-LLM-TIMEOUT",
+				null,
+				List.of(new EvalFaultConfig("LLM_TIMEOUT", null)),
+				null
+		));
+
+		assertThat(response.status()).isEqualTo("SUCCEEDED");
+		assertThat(response.interpreter()).isEqualTo("RULE_BASED");
+		assertThat(response.toolCalls()).singleElement()
+				.satisfies(call -> {
+					assertThat(call.name())
+							.isEqualTo("set_climate_temperature");
+					assertThat(call.status()).isEqualTo("SUCCEEDED");
+				});
+		assertThat(response.vehicle().state().climate().temperature())
+				.isEqualTo(24);
+	}
+
+	@Test
+	void aFailedCommandDoesNotPoisonTheNextEvaluationTurn() {
+		var failed = evaluationService.handleTurn(new EvalTurnRequest(
+				"把空调调到25度",
+				"RUN-EVAL-FAILURE-RECOVERY",
+				null,
+				List.of(new EvalFaultConfig(
+						"TOOL_ERROR",
+						"set_climate_temperature"
+				)),
+				null
+		));
+		var recovered = evaluationService.handleTurn(new EvalTurnRequest(
+				"打开座椅通风",
+				"RUN-EVAL-FAILURE-RECOVERY",
+				failed.sessionId(),
+				List.of(),
+				null
+		));
+
+		assertThat(failed.status()).isEqualTo("FAILED");
+		assertThat(recovered.status()).isEqualTo("SUCCEEDED");
+		assertThat(recovered.toolCalls()).singleElement()
+				.satisfies(call -> {
+					assertThat(call.name()).isEqualTo("set_seat_ventilation");
+					assertThat(call.status()).isEqualTo("SUCCEEDED");
+				});
+	}
 }

@@ -35,6 +35,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -257,13 +258,18 @@ public class VehicleControlService {
 
 	@Transactional(readOnly = true)
 	public CommandExecutionResult getCommand(String commandId) {
-		return commandRepository.findById(commandId)
-				.map(this::toResult)
+		return findCommand(commandId)
 				.orElseThrow(() -> new BusinessException(
 						"COMMAND_NOT_FOUND",
 						"command does not exist: " + commandId,
 						HttpStatus.NOT_FOUND
 				));
+	}
+
+	@Transactional(readOnly = true)
+	public Optional<CommandExecutionResult> findCommand(String commandId) {
+		return commandRepository.findById(commandId)
+				.map(this::toResult);
 	}
 
 	private void requireVehicle(String vehicleId) {

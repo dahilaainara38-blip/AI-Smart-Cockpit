@@ -70,11 +70,17 @@ public final class EvalTraceContext {
 				EvalFaultConfig fault = state.faults.get(index);
 				if (SUPPORTED_LLM_FAULTS.contains(fault.type())) {
 					state.faults.remove(index);
+					state.lastInjectedLlmFault = fault.type();
 					return fault.type();
 				}
 			}
 		}
 		return null;
+	}
+
+	public static String lastInjectedLlmFault() {
+		TraceState state = CURRENT.get();
+		return state == null ? null : state.lastInjectedLlmFault;
 	}
 
 	public static String consumeToolFault(String toolName) {
@@ -106,6 +112,7 @@ public final class EvalTraceContext {
 		private final List<EvalFaultConfig> faults;
 		private final List<EvalModelCall> modelCalls = new ArrayList<>();
 		private final List<EvalToolCall> toolCalls = new ArrayList<>();
+		private String lastInjectedLlmFault;
 
 		private TraceState(
 				String runId,

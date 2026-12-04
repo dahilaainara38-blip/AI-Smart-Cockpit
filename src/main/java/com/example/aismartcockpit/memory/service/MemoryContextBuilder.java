@@ -79,18 +79,16 @@ public class MemoryContextBuilder {
 			if (operations.size() >= 5) {
 				break;
 			}
-			try {
-				CommandExecutionResult command = vehicleControlService
-						.getCommand(message.getCommandId());
+			CommandExecutionResult command = vehicleControlService
+					.findCommand(message.getCommandId())
+					.orElse(null);
+			if (command != null) {
 				operations.add(new RecentOperationView(
 						command.commandId(),
 						command.commandType().name(),
 						command.status().name(),
 						describe(command)
 				));
-			}
-			catch (RuntimeException ignored) {
-				// A deleted or unavailable command must not break the current turn.
 			}
 		}
 		return operations;

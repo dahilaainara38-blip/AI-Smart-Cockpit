@@ -1,9 +1,11 @@
 package com.example.aismartcockpit.assistant.interpreter;
 
 import com.example.aismartcockpit.assistant.model.AgentIntent;
+import com.example.aismartcockpit.assistant.model.AgentIntentType;
 import com.example.aismartcockpit.assistant.model.ConversationTurn;
 import com.example.aismartcockpit.assistant.model.InterpretationContext;
 import com.example.aismartcockpit.assistant.model.InterpretationResult;
+import com.example.aismartcockpit.eval.trace.EvalTraceContext;
 import com.example.aismartcockpit.eval.trace.TraceCapturingAdvisor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -70,11 +72,31 @@ public class DeepSeekIntentInterpreter implements IntentInterpreter {
 	@Override
 	public InterpretationResult interpret(InterpretationContext context) {
 		try {
+			if (EvalTraceContext.lastInjectedLlmFault() != null) {
+				return fallback.interpret(context);
+			}
+			String userPrompt = buildUserPrompt(context);
+			String injectedFault = TraceCapturingAdvisor.recordInjectedCall(
+					SYSTEM_PROMPT,
+					userPrompt
+			);
+			if (injectedFault != null) {
+				throw new TraceCapturingAdvisor.InjectedLlmException(
+						injectedFault
+				);
+			}
 			String content = chatClient.prompt()
-					.user(buildUserPrompt(context))
+					.user(userPrompt)
 					.call()
 					.content();
 			AgentIntent intent = parser.parse(content);
+			if (intent.type() == AgentIntentType.UNSUPPORTED) {
+				InterpretationResult fallbackResult = fallback.interpret(context);
+				if (fallbackResult.intent().type()
+						!= AgentIntentType.UNSUPPORTED) {
+					return fallbackResult;
+				}
+			}
 			return new InterpretationResult(intent, "DEEPSEEK");
 		}
 		catch (RuntimeException exception) {

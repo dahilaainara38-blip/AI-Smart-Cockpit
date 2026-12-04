@@ -73,8 +73,18 @@ public class DynamicVehicleInspectionAgent {
 			String idempotencyKey
 	) {
 		ToolInvocationTrace trace = new ToolInvocationTrace();
+		String prompt = buildUserPrompt(context);
+		String injectedFault = TraceCapturingAdvisor.recordInjectedCall(
+				SYSTEM_PROMPT,
+				prompt
+		);
+		if (injectedFault != null) {
+			throw new TraceCapturingAdvisor.InjectedLlmException(
+					injectedFault
+			);
+		}
 		ChatResponse response = chatClient.prompt()
-				.user(buildUserPrompt(context))
+				.user(prompt)
 				.tools(readTools, writeTools)
 				.toolContext(Map.of(
 						"vehicleId", vehicleId,
