@@ -102,10 +102,20 @@ AI-Smart-Cockpit/
 
 准备 Java 21、Docker Desktop 和 Node.js 22 或更高版本。
 
-复制环境变量模板：
+| 系统 | 建议环境 |
+|---|---|
+| macOS | Docker Desktop、Java 21、Node.js 22+、系统自带 Make 和 Bash |
+| Linux | Docker Engine + Compose、Java 21、Node.js 22+、Make、Bash |
+| Windows | Docker Desktop + WSL2，在 WSL 终端中运行；另需 Java 21、Node.js 22+、Make |
+
+提交包内已经带有一份可直接运行的本地演示 `.env`，其中不包含开发者的真实
+模型或阿里云密钥。源码环境缺少 `.env` 时，`make up` 也会自动从
+`.env.example` 创建。
+
+先检查运行环境：
 
 ```bash
-cp .env.example .env
+make doctor
 ```
 
 一键启动全部开发服务：
@@ -127,6 +137,8 @@ make up
 ```bash
 make down
 ```
+
+首次启动需要网络下载 Docker 镜像、Maven 依赖和 npm 依赖。也可以分别启动各服务：
 
 启动 MySQL：
 
@@ -197,8 +209,9 @@ make eval-a3
 make package
 ```
 
-提交包写入 `dist/AI-Smart-Cockpit.zip`，自动排除真实 `.env`、依赖目录、
-构建产物、测试证据和 Git 数据，并检查不超过 200MB。
+提交包写入 `dist/AI-Smart-Cockpit.zip`。包内包含安全的本地演示 `.env`，
+但不会复制开发者的真实密钥、依赖目录、构建产物、测试证据和 Git 数据，
+并检查不超过 200MB。
 
 检查服务：
 

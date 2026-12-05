@@ -33,6 +33,10 @@ rsync -a \
   --exclude='*.pyc' \
   "$ROOT/" "$STAGE/"
 
+# The submission receives a safe local-demo environment, never the developer's
+# real credentials.
+cp "$ROOT/.env.example" "$STAGE/.env"
+
 rm -f "$ARCHIVE"
 (
   cd "$STAGE_PARENT"

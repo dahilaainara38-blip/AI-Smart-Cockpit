@@ -8,9 +8,11 @@ mkdir -p "$RUNTIME_DIR"
 cd "$ROOT"
 
 if [[ ! -f .env ]]; then
-  echo "缺少 .env。请先执行：cp .env.example .env，然后填写本地配置。" >&2
-  exit 1
+  cp .env.example .env
+  echo "未找到 .env，已根据 .env.example 创建本地演示配置。"
 fi
+
+bash "$ROOT/scripts/doctor.sh" --startup
 
 docker compose up -d mysql
 
@@ -40,7 +42,7 @@ else
     # shellcheck disable=SC1091
     source .env
     set +a
-    nohup ./mvnw -o spring-boot:run \
+    nohup ./mvnw spring-boot:run \
       >"$RUNTIME_DIR/backend.log" 2>&1 &
     echo $! >"$RUNTIME_DIR/backend.pid"
   )

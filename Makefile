@@ -1,7 +1,10 @@
-.PHONY: up down status eval eval-memory-30 eval-a1 eval-a2 eval-a3 package
+.PHONY: doctor up down status eval eval-memory-30 eval-a1 eval-a2 eval-a3 package
 
 BASE_URL ?= http://127.0.0.1:8080
 EVAL_CASES ?= eval/cases/smoke.json
+
+doctor:
+	@bash scripts/doctor.sh
 
 up:
 	@bash scripts/dev_up.sh
@@ -47,6 +50,6 @@ eval-a3:
 		--output "artifacts/capability/a3-fast"
 
 package:
-	@./mvnw -o -q test
+	@./mvnw -q test
 	@npm --prefix frontend run build
 	@bash scripts/package_submission.sh
