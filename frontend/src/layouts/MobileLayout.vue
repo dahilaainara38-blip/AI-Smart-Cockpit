@@ -20,7 +20,7 @@ const connectionLabel = computed(() => {
   if (commandPending.value) {
     return "正在执行车辆指令";
   }
-  return realtimeConnected.value ? "车辆实时在线" : "正在恢复连接";
+  return realtimeConnected.value ? "实时连接" : "正在恢复连接";
 });
 
 const commandLabel = computed(() => {
@@ -28,7 +28,7 @@ const commandLabel = computed(() => {
     return "等待远程操作";
   }
   return lastCommand.value.status === "SUCCEEDED"
-    ? `指令完成 · ${lastCommand.value.commandType.replaceAll("_", " ")}`
+    ? `已完成：${lastCommand.value.commandType.replaceAll("_", " ")}`
     : lastCommand.value.message;
 });
 
@@ -57,8 +57,8 @@ function navClass(path: string) {
       <RouterLink class="mobile-brand" to="/mobile" aria-label="返回手机首页">
         <span class="brand-symbol">AI</span>
         <span>
-          <strong>SMART COCKPIT</strong>
-          <small>REMOTE KEY / CAR-001</small>
+          <strong>智能座舱</strong>
+          <small>CAR-001 远程车钥匙</small>
         </span>
       </RouterLink>
 
@@ -76,7 +76,6 @@ function navClass(path: string) {
     </header>
 
     <div class="live-strip" :class="{ connected: realtimeConnected }">
-      <span class="live-dot"></span>
       <strong>{{ connectionLabel }}</strong>
       <span>状态 {{ stateVersion.toString().padStart(2, "0") }}</span>
     </div>
@@ -86,9 +85,9 @@ function navClass(path: string) {
     </main>
 
     <div class="command-receipt" aria-live="polite">
-      <span>{{ commandPending ? "BUSY" : "LAST" }}</span>
+      <span>{{ commandPending ? "进行中" : "最近" }}</span>
       <strong>{{ commandLabel }}</strong>
-      <span v-if="state?.parkingState === 'PARKED'">P</span>
+      <span v-if="state?.parkingState === 'PARKED'">驻车</span>
     </div>
 
     <p v-if="error" class="global-error" role="alert">{{ error }}</p>
@@ -130,101 +129,89 @@ function navClass(path: string) {
 
 <style scoped lang="scss">
 .mobile-frame {
-  --mobile-bg: #071113;
-  --mobile-surface: #101d1f;
-  --mobile-raised: #162629;
-  --mobile-ink: #eef5f0;
-  --mobile-muted: #829b97;
-  --mobile-line: rgb(171 218 209 / 13%);
-  --mobile-mint: #8ee0c1;
-  --mobile-copper: #e7a06a;
-  --mobile-danger: #ff8878;
   position: relative;
-  width: min(100%, 520px);
+  width: min(100%, 30rem);
   height: 100dvh;
+  max-height: 100dvh;
   min-height: 100dvh;
   margin: 0 auto;
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
-  overflow: hidden;
-  color: var(--mobile-ink);
-  background:
-    radial-gradient(circle at 84% 8%, rgb(74 144 226 / 11%), transparent 27%),
-    radial-gradient(circle at 8% 40%, rgb(131 199 193 / 9%), transparent 35%),
-    var(--mobile-bg);
-  box-shadow: 0 0 90px rgb(0 0 0 / 55%);
+  overflow-x: clip;
+  overflow-y: auto;
+  scrollbar-width: none;
+  color: var(--color-ink);
+  background: var(--color-paper);
 }
 
 .mobile-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: calc(18px + env(safe-area-inset-top)) 20px 12px;
+  gap: var(--space-md);
+  padding: calc(var(--space-md) + env(safe-area-inset-top)) var(--space-md)
+    var(--space-sm);
 }
 
 .mobile-brand {
   display: flex;
-  gap: 11px;
+  gap: var(--space-sm);
   align-items: center;
   color: inherit;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .brand-symbol {
   display: grid;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   place-items: center;
-  border: 1px solid var(--mobile-copper);
+  border: 1px solid var(--color-accent);
   border-radius: 50%;
-  color: var(--mobile-copper);
+  color: var(--color-accent);
   font-family: var(--font-display);
-  font-size: 0.9rem;
+  font-size: var(--text-lg);
 }
 
 .mobile-brand > span:last-child {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-}
-
-.mobile-brand strong,
-.mobile-brand small,
-.live-strip,
-.command-receipt,
-.mobile-nav {
-  font-family: var(--font-data);
+  gap: var(--space-2xs);
 }
 
 .mobile-brand strong {
-  font-size: 0.68rem;
-  letter-spacing: 0.12em;
+  font-size: var(--text-md);
+  font-weight: 500;
 }
 
 .mobile-brand small {
-  color: var(--mobile-muted);
-  font-size: 0.53rem;
-  letter-spacing: 0.09em;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .sync-button {
   display: grid;
-  width: 40px;
-  height: 40px;
+  width: var(--hit-target);
+  height: var(--hit-target);
   place-items: center;
-  border: 1px solid var(--mobile-line);
+  border: 1px solid var(--color-rule-2);
   border-radius: 50%;
-  background: rgb(255 255 255 / 3%);
-  color: var(--mobile-muted);
-  cursor: pointer;
+  background: transparent;
+  color: var(--color-ink-2);
+}
+
+.sync-button:hover:not(:disabled) {
+  background: var(--color-paper-2);
+  color: var(--color-ink);
 }
 
 .sync-button:disabled {
-  opacity: 0.45;
+  opacity: 0.55;
 }
 
 .sync-button svg {
-  width: 17px;
+  width: 18px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
@@ -234,131 +221,133 @@ function navClass(path: string) {
 
 .live-strip {
   display: flex;
-  gap: 8px;
+  gap: var(--space-sm);
   align-items: center;
-  padding: 0 22px 12px;
-  color: var(--mobile-muted);
-  font-size: 0.57rem;
-  letter-spacing: 0.08em;
+  padding: 0 var(--space-md) var(--space-sm);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .live-strip strong {
-  color: var(--mobile-copper);
+  color: var(--color-accent);
   font-weight: 500;
 }
 
 .live-strip.connected strong {
-  color: var(--mobile-mint);
+  color: var(--color-live);
 }
 
 .live-strip > span:last-child {
   margin-left: auto;
-}
-
-.live-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--mobile-copper);
-  box-shadow: 0 0 0 4px rgb(231 160 106 / 10%);
-}
-
-.connected .live-dot {
-  background: var(--mobile-mint);
-  box-shadow: 0 0 0 4px rgb(142 224 193 / 10%);
+  font-family: var(--font-outlier);
+  font-variant-numeric: tabular-nums;
 }
 
 .mobile-content {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  scrollbar-width: none;
-}
-
-.mobile-content::-webkit-scrollbar {
-  display: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-rule-2) transparent;
 }
 
 .command-receipt {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 10px;
+  gap: var(--space-sm);
   align-items: center;
-  min-height: 35px;
-  padding: 0 20px;
-  border-top: 1px solid var(--mobile-line);
-  border-bottom: 1px solid var(--mobile-line);
-  color: var(--mobile-muted);
-  font-size: 0.52rem;
-  letter-spacing: 0.08em;
+  min-height: var(--hit-target);
+  padding-inline: var(--space-md);
+  border-top: 1px solid var(--color-rule);
+  border-bottom: 1px solid var(--color-rule);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  pointer-events: none;
+  position: sticky;
+  bottom: 64px;
+  z-index: var(--z-sticky);
 }
 
 .command-receipt strong {
   overflow: hidden;
-  color: #a8bdb8;
-  font-weight: 500;
+  color: var(--color-ink-2);
+  font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .command-receipt > span:first-child {
-  color: var(--mobile-copper);
+  color: var(--color-accent);
 }
 
 .global-error {
   margin: 0;
-  padding: 8px 20px;
-  color: var(--mobile-danger);
-  background: rgb(255 136 120 / 9%);
-  font-size: 0.72rem;
+  padding: var(--space-sm) var(--space-md);
+  color: var(--color-error);
+  background: var(--color-paper-2);
+  font-size: var(--text-sm);
 }
 
 .mobile-nav {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  padding: 7px 14px calc(8px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--mobile-line);
-  background: rgb(7 17 19 / 94%);
-  backdrop-filter: blur(18px);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2xs);
+  padding: var(--space-xs) var(--space-sm)
+    calc(var(--space-xs) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-rule);
+  background: var(--color-paper);
+  pointer-events: none;
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-sticky-nav);
 }
 
 .mobile-nav a {
   display: flex;
-  min-height: 49px;
+  min-height: 52px;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-2xs);
   align-items: center;
   justify-content: center;
-  border-radius: 14px;
-  color: var(--mobile-muted);
-  font-size: 0.56rem;
-  letter-spacing: 0.08em;
+  border-radius: var(--radius-card);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
   text-decoration: none;
+  pointer-events: auto;
+}
+
+.mobile-nav a:hover {
+  color: var(--color-ink-2);
 }
 
 .mobile-nav a.active {
-  color: var(--mobile-mint);
-  background: rgb(142 224 193 / 7%);
+  color: var(--color-accent);
+  background: var(--color-paper-2);
 }
 
 .mobile-nav svg {
-  width: 19px;
-  height: 19px;
+  width: 22px;
+  height: 22px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.4;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-@media (min-width: 521px) {
+@media (min-width: 33rem) {
   body {
-    background: #03090a;
+    background: var(--color-paper-2);
   }
 
   .mobile-frame {
-    border-inline: 1px solid var(--mobile-line);
+    border-inline: 1px solid var(--color-rule);
+  }
+}
+
+@media (pointer: coarse) {
+  .mobile-nav a {
+    min-height: 56px;
   }
 }
 </style>

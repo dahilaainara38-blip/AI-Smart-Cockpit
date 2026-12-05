@@ -25,14 +25,14 @@ onBeforeUnmount(() => {
   <main class="cockpit-page">
     <section class="cockpit-shell">
       <header class="cockpit-header">
-        <a class="brand" href="/cockpit" aria-label="AI Smart Cockpit 首页">
+        <a class="brand" href="/cockpit" aria-label="AI 智能座舱首页">
           <span class="brand-mark">AI</span>
-          <span>SMART COCKPIT</span>
+          <span>智能座舱</span>
         </a>
         <div class="header-meta">
-          <span>REMOTE VEHICLE INTERFACE</span>
+          <span>车辆控制</span>
           <RouterLink class="mobile-link" to="/mobile">
-            MOBILE VIEW ↗
+            手机端
           </RouterLink>
           <button
             class="refresh-button"
@@ -40,7 +40,7 @@ onBeforeUnmount(() => {
             :disabled="loading"
             @click="store.refresh"
           >
-            {{ loading ? "同步中" : "同步状态" }}
+            {{ loading ? "刷新中" : "刷新状态" }}
           </button>
         </div>
       </header>
@@ -62,109 +62,105 @@ onBeforeUnmount(() => {
 
 <style scoped lang="scss">
 .cockpit-page {
-  height: 100dvh;
   min-height: 100dvh;
   display: grid;
   place-items: center;
-  padding: 24px;
-  overflow: hidden;
+  padding: var(--space-lg);
 }
 
 .cockpit-shell {
-  width: min(calc(100vw - 48px), calc((100dvh - 48px) * 16 / 9));
-  height: min(calc(100dvh - 48px), calc((100vw - 48px) * 9 / 16));
+  width: 100%;
+  max-width: var(--container);
+  height: min(calc(100dvh - var(--space-2xl)), 64rem);
   min-height: 0;
   display: grid;
-  grid-template-rows: 66px minmax(0, 1fr) auto;
+  grid-template-rows: 68px minmax(0, 1fr) auto;
   border: 1px solid var(--line);
-  border-radius: 32px;
-  background:
-    linear-gradient(120deg, rgb(255 255 255 / 2%), transparent 24%),
-    rgb(5 19 22 / 88%);
-  box-shadow:
-    0 38px 100px rgb(0 0 0 / 48%),
-    inset 0 0 80px rgb(112 190 183 / 3%);
-  overflow: hidden;
+  border-radius: 16px;
+  background: var(--color-paper);
+  overflow: clip;
 }
 
 .cockpit-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 clamp(20px, 2.6vw, 38px);
+  gap: var(--space-md);
+  padding-inline: var(--space-lg);
   border-bottom: 1px solid var(--line);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: var(--space-sm);
   color: var(--text-primary);
-  font-family: var(--font-data);
-  font-size: 0.68rem;
-  letter-spacing: 0.16em;
+  font-size: var(--text-sm);
+  font-weight: 500;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .brand-mark {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border: 1px solid var(--copper);
   border-radius: 50%;
   color: var(--copper);
   font-family: var(--font-display);
-  font-size: 0.85rem;
-  letter-spacing: 0;
+  font-size: var(--text-md);
 }
 
 .header-meta {
   display: flex;
   align-items: center;
-  gap: clamp(18px, 3vw, 40px);
+  gap: var(--space-lg);
   color: var(--text-muted);
-  font-family: var(--font-data);
-  font-size: 0.61rem;
-  letter-spacing: 0.11em;
+  font-size: var(--text-sm);
 }
 
 .refresh-button {
-  min-width: 92px;
-  min-height: 32px;
+  min-width: 88px;
+  min-height: var(--control-height);
   border: 1px solid var(--line-bright);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-secondary);
-  font-family: inherit;
-  font-size: 0.66rem;
-  cursor: pointer;
+  font-size: var(--text-sm);
+  white-space: nowrap;
 }
 
 .mobile-link {
-  color: var(--copper);
+  color: var(--text-secondary);
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .mobile-link:hover {
-  color: var(--text-primary);
+  color: var(--color-accent);
 }
 
 .refresh-button:hover:not(:disabled) {
-  border-color: var(--ice);
+  border-color: var(--line-bright);
+  background: var(--color-paper-2);
   color: var(--text-primary);
 }
 
 .refresh-button:disabled {
-  cursor: wait;
-  opacity: 0.5;
+  opacity: 0.55;
 }
 
 .cockpit-grid {
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(280px, 0.9fr) minmax(360px, 1.45fr) minmax(300px, 1.05fr);
-  gap: 0;
+  grid-template-columns:
+    minmax(240px, 0.78fr)
+    minmax(420px, 1.42fr)
+    minmax(340px, 1.08fr);
+  gap: var(--space-md);
+  padding: var(--space-md);
 }
 
 @media (max-width: 1100px) {
@@ -177,11 +173,11 @@ onBeforeUnmount(() => {
   .cockpit-shell {
     width: 100%;
     height: auto;
-    min-height: calc(100dvh - 48px);
+    min-height: calc(100dvh - var(--space-2xl));
   }
 
   .cockpit-grid {
-    grid-template-columns: minmax(260px, 0.85fr) minmax(340px, 1.15fr);
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
   }
 
   .cockpit-grid > :last-child {
@@ -210,7 +206,7 @@ onBeforeUnmount(() => {
   }
 
   .cockpit-header {
-    padding: 0 20px;
+    padding-inline: var(--space-md);
   }
 
   .header-meta > span {

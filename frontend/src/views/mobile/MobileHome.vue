@@ -48,7 +48,7 @@ const doorActionLabel = computed(() => {
 const commandReference = computed(() =>
   lastCommand.value
     ? lastCommand.value.commandId.slice(-8).toUpperCase()
-    : "NO COMMAND",
+    : "暂无指令",
 );
 
 function armUnlock() {
@@ -101,14 +101,14 @@ onBeforeUnmount(() => {
     <section class="home-intro">
       <p>{{ greeting }}，车辆已准备</p>
       <h1>远程车钥匙</h1>
-      <span>操作会在虚拟汽车实际执行后同步到所有页面</span>
+      <span>车辆操作会在虚拟汽车执行后同步到所有页面。</span>
     </section>
 
     <section class="vehicle-stage" aria-label="车辆实时状态">
       <div class="stage-meta">
         <span>CAR-001</span>
         <span :class="{ online: realtimeConnected }">
-          {{ realtimeConnected ? "LIVE" : "RECONNECTING" }}
+          {{ realtimeConnected ? "实时连接" : "恢复连接中" }}
         </span>
       </div>
 
@@ -117,15 +117,19 @@ onBeforeUnmount(() => {
       <div class="status-orbit" aria-label="车辆摘要">
         <div class="orbit-item battery">
           <span>电量</span>
-          <strong>{{ state?.batteryLevel ?? "--" }}<small>%</small></strong>
+          <strong class="figure">
+            {{ state?.batteryLevel ?? "--" }}<small>%</small>
+          </strong>
         </div>
         <div class="orbit-item range">
           <span>预计续航</span>
-          <strong>{{ estimatedRange }}<small>km</small></strong>
+          <strong class="figure">
+            {{ estimatedRange }}<small>km</small>
+          </strong>
         </div>
         <div class="orbit-item climate">
           <span>座舱</span>
-          <strong>
+          <strong class="figure">
             {{ state?.climate.power ? `${state.climate.temperature}°` : "关闭" }}
           </strong>
         </div>
@@ -150,7 +154,7 @@ onBeforeUnmount(() => {
         :disabled="commandPending"
         @click="toggleDoor"
       >
-        <span class="action-icon lock-icon" aria-hidden="true">
+        <span class="action-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24">
             <rect x="5" y="10" width="14" height="10" rx="2" />
             <path
@@ -161,7 +165,7 @@ onBeforeUnmount(() => {
           </svg>
         </span>
         <span>
-          <small>{{ unlockArmed ? "SECURITY CHECK" : "DOOR LOCK" }}</small>
+          <small>{{ unlockArmed ? "安全确认" : "门锁" }}</small>
           <strong>{{ doorActionLabel }}</strong>
         </span>
       </button>
@@ -179,7 +183,7 @@ onBeforeUnmount(() => {
           </svg>
         </span>
         <span>
-          <small>CLIMATE</small>
+          <small>空调</small>
           <strong>
             {{ commandPending ? "执行中" : state?.climate.power ? "关闭空调" : "启动空调" }}
           </strong>
@@ -189,10 +193,10 @@ onBeforeUnmount(() => {
 
     <RouterLink class="open-control" to="/mobile/control">
       <span>
-        <small>FULL REMOTE CONTROL</small>
+        <small>全部控制</small>
         <strong>调节温度、车窗与氛围灯</strong>
       </span>
-      <b>↗</b>
+      <b>进入</b>
     </RouterLink>
 
     <section class="last-command">
@@ -206,97 +210,76 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped lang="scss">
+/* Hallmark · waive 39b · quick-action tiles contain 44px content plus labels · vehicle drivers need a larger target while seated */
 .mobile-home {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 10px 20px 24px;
-}
-
-.home-intro p,
-.home-intro > span,
-.stage-meta,
-.orbit-item span,
-.orbit-item small,
-.parking-line,
-.quick-action small,
-.open-control small,
-.last-command span,
-.last-command code {
-  font-family: var(--font-data);
+  gap: var(--space-lg);
+  padding: var(--space-sm) var(--space-md) var(--space-lg);
 }
 
 .home-intro p {
-  margin: 0 0 8px;
-  color: var(--mobile-muted);
-  font-size: 0.63rem;
-  letter-spacing: 0.08em;
+  margin-bottom: var(--space-xs);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.home-intro {
+  order: 0;
 }
 
 .home-intro h1 {
-  margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(2.5rem, 13vw, 4.2rem);
+  font-size: var(--text-display-s);
   font-weight: 400;
-  letter-spacing: -0.07em;
-  line-height: 0.95;
+  line-height: 1;
 }
 
 .home-intro > span {
   display: block;
-  margin-top: 10px;
-  color: var(--mobile-muted);
-  font-size: 0.61rem;
-  line-height: 1.7;
+  margin-top: var(--space-sm);
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.6;
 }
 
 .vehicle-stage {
   position: relative;
-  min-height: 430px;
+  min-height: 420px;
   display: grid;
   place-items: center;
-  padding: 22px 12px 24px;
-  border: 1px solid var(--mobile-line);
-  border-radius: 34px 34px 14px 14px;
-  background:
-    linear-gradient(rgb(156 212 203 / 5%) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(156 212 203 / 5%) 1px, transparent 1px),
-    radial-gradient(circle at 50% 44%, rgb(68 123 119 / 18%), transparent 45%),
-    var(--mobile-surface);
-  background-size: 30px 30px, 30px 30px, auto, auto;
-  overflow: hidden;
-}
-
-.vehicle-stage::after {
-  position: absolute;
-  inset: 45% 11% auto;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgb(142 224 193 / 22%), transparent);
-  content: "";
+  padding: var(--space-lg) var(--space-sm) var(--space-xl);
+  border-radius: var(--radius-card);
+  background-color: var(--color-paper-2);
+  background-image:
+    linear-gradient(var(--rule-blueprint) 1px, transparent 1px),
+    linear-gradient(90deg, var(--rule-blueprint) 1px, transparent 1px);
+  background-size: 48px 48px;
+  overflow: clip;
+  order: 2;
 }
 
 .stage-meta {
   position: absolute;
   z-index: 3;
-  inset: 18px 19px auto;
+  inset: var(--space-md) var(--space-md) auto;
   display: flex;
   justify-content: space-between;
-  color: var(--mobile-muted);
-  font-size: 0.55rem;
-  letter-spacing: 0.11em;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .stage-meta span:last-child {
-  color: var(--mobile-copper);
+  color: var(--color-accent);
 }
 
 .stage-meta span.online:last-child {
-  color: var(--mobile-mint);
+  color: var(--color-live);
 }
 
 .status-orbit {
   position: absolute;
-  inset: 62px 0 60px;
+  inset: 72px 0 64px;
   pointer-events: none;
 }
 
@@ -304,120 +287,133 @@ onBeforeUnmount(() => {
   position: absolute;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--space-2xs);
 }
 
 .orbit-item span {
-  color: var(--mobile-muted);
-  font-size: 0.51rem;
-  letter-spacing: 0.08em;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .orbit-item strong {
-  font-family: var(--font-display);
-  font-size: 1.15rem;
+  font-size: var(--text-md);
   font-weight: 500;
-  letter-spacing: -0.03em;
 }
 
-.orbit-item small {
-  margin-left: 2px;
-  color: var(--mobile-copper);
-  font-size: 0.48rem;
+.orbit-item .figure {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
   font-weight: 400;
 }
 
+.orbit-item small {
+  margin-left: var(--space-2xs);
+  color: var(--color-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+}
+
 .orbit-item.battery {
-  top: 7%;
-  left: 10%;
+  top: 4%;
+  left: 4%;
 }
 
 .orbit-item.range {
-  top: 7%;
-  right: 10%;
+  top: 4%;
+  right: 4%;
   align-items: flex-end;
 }
 
 .orbit-item.climate {
-  bottom: 9%;
-  left: 10%;
+  bottom: 4%;
+  left: 4%;
 }
 
 .orbit-item.security {
-  right: 10%;
-  bottom: 9%;
+  right: 4%;
+  bottom: 4%;
   align-items: flex-end;
 }
 
 .parking-line {
   position: absolute;
-  inset: auto 22px 14px;
+  inset: auto var(--space-md) var(--space-sm);
   display: flex;
   justify-content: space-between;
-  color: var(--mobile-muted);
-  font-size: 0.5rem;
-  letter-spacing: 0.05em;
+  gap: var(--space-xs);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .quick-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--space-sm);
+  order: 1;
 }
 
 .quick-action {
-  min-height: 88px;
+  min-height: 92px;
   display: flex;
-  gap: 12px;
+  gap: var(--space-sm);
   align-items: center;
-  padding: 14px;
-  border: 1px solid var(--mobile-line);
-  border-radius: 20px;
-  background: var(--mobile-surface);
-  color: var(--mobile-ink);
+  padding: var(--space-md);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-2);
+  color: var(--color-ink);
   text-align: left;
 }
 
+.quick-action:hover:not(:disabled) {
+  border-color: var(--color-rule-2);
+  background: var(--color-paper-3);
+}
+
 .quick-action:disabled {
+  border-color: var(--color-rule);
+  background: var(--color-paper);
+  color: var(--color-muted);
+  cursor: not-allowed;
   opacity: 0.55;
 }
 
 .quick-action.armed {
-  border-color: rgb(231 160 106 / 45%);
-  background: rgb(85 53 34 / 22%);
+  border-color: var(--color-accent);
+  background: var(--warning-surface);
 }
 
 .quick-action > span:last-child {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--space-xs);
 }
 
 .quick-action small {
-  color: var(--mobile-muted);
-  font-size: 0.47rem;
-  letter-spacing: 0.07em;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .quick-action strong {
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
   font-weight: 500;
+  line-height: 1.4;
 }
 
 .action-icon {
-  flex: 0 0 38px;
-  width: 38px;
-  height: 38px;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--mobile-line);
+  border: 1px solid var(--color-rule-2);
   border-radius: 50%;
-  color: var(--mobile-mint);
+  color: var(--color-live);
 }
 
 .action-icon svg {
-  width: 20px;
+  width: 22px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
@@ -426,81 +422,90 @@ onBeforeUnmount(() => {
 }
 
 .climate-icon {
-  color: var(--mobile-copper);
+  color: var(--color-accent);
 }
 
 .open-control {
-  min-height: 74px;
+  min-height: 76px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 15px 18px;
-  border: 1px solid rgb(142 224 193 / 17%);
-  border-radius: 18px;
-  background: linear-gradient(105deg, rgb(142 224 193 / 7%), transparent);
+  gap: var(--space-md);
+  padding: var(--space-md);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-2);
   color: inherit;
   text-decoration: none;
+  order: 3;
+}
+
+.open-control:hover {
+  background: var(--color-paper-3);
 }
 
 .open-control > span {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--space-xs);
 }
 
 .open-control small {
-  color: var(--mobile-mint);
-  font-size: 0.49rem;
-  letter-spacing: 0.08em;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .open-control strong {
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
   font-weight: 500;
 }
 
 .open-control b {
-  color: var(--mobile-mint);
-  font-size: 1.2rem;
-  font-weight: 400;
+  color: var(--color-accent);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .last-command {
   display: flex;
   justify-content: space-between;
-  gap: 18px;
-  padding: 2px 2px 0;
+  gap: var(--space-md);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--color-rule);
+  order: 4;
 }
 
 .last-command > div {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-xs);
 }
 
 .last-command span {
-  color: var(--mobile-muted);
-  font-size: 0.52rem;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .last-command strong {
   overflow: hidden;
-  color: #a9beba;
-  font-size: 0.72rem;
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .last-command code {
-  color: var(--mobile-copper);
-  font-size: 0.56rem;
+  color: var(--color-accent);
+  font-family: var(--font-outlier);
+  font-size: var(--text-xs);
+  white-space: nowrap;
 }
 
 @media (max-height: 740px) {
   .vehicle-stage {
-    min-height: 385px;
+    min-height: 380px;
   }
 
   .home-intro > span {

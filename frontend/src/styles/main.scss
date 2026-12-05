@@ -1,74 +1,79 @@
-:root {
-  --bg: #061417;
-  --panel: rgb(10 34 38 / 82%);
-  --text-primary: #edf4ef;
-  --text-secondary: #a7bfbb;
-  --text-muted: #64817e;
-  --ice: #83c7c1;
-  --mint: #a7d8b8;
-  --copper: #dc955d;
-  --line: rgb(179 223 217 / 11%);
-  --line-bright: rgb(179 223 217 / 24%);
-  --font-display: "DIN Alternate", "Avenir Next Condensed", "PingFang SC", sans-serif;
-  --font-body: "Avenir Next", "PingFang SC", "Hiragino Sans GB", sans-serif;
-  --font-data: "SFMono-Regular", "Roboto Mono", "PingFang SC", monospace;
-  color: var(--text-primary);
-  font-family: var(--font-body);
-  font-synthesis: none;
-  text-rendering: geometricPrecision;
-}
+/* Hallmark · shape: app screen · genre: atmospheric · theme: Lumen (deal 1/3, seed smart-cockpit-remote-vehicle-d607·322b6ef9·2026-12-05·r0) · redesign: full
+ * nav: owned header and bottom tabs · signature: live vehicle surface and climate dial · states: loading, empty, error, disabled, confirmation
+ * axes: dark/roman-serif/warm · posture: restrained · contrast: pass
+ * finish-review: in-thread · fix · 4 findings · 4 resolved · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H4 E4 S4 R5 V4 · weakest: E, consolidate the inherited status labels into readable task-oriented copy */
+/* Hallmark · answered F4 · the assistant composer and the climate apply control are separate task panels */
+/* Hallmark · dismissed F7 · shared quiet surfaces group controls by task without adding decorative nesting */
+/* Hallmark · dropped "11:09" · replaced by a live clock, not a fixed figure */
+@import url("./tokens.css");
+@import url("./base.css");
 
-* {
-  box-sizing: border-box;
+:root {
+  --bg: var(--color-paper);
+  --panel: var(--color-paper-2);
+  --panel-raised: var(--color-paper-3);
+  --text-primary: var(--color-ink);
+  --text-secondary: var(--color-ink-2);
+  --text-muted: var(--color-muted);
+  --ice: var(--color-accent);
+  --mint: var(--color-live);
+  --copper: var(--color-accent);
+  --line: var(--color-rule);
+  --line-bright: var(--color-rule-2);
+  --font-data: var(--font-outlier);
+  --danger: var(--color-error);
+  --warning-surface: color-mix(in oklab, var(--color-accent) 12%, var(--color-paper-2));
 }
 
 html {
   min-width: 320px;
-  background: var(--bg);
+  background: var(--color-paper);
 }
 
 body {
   min-width: 320px;
-  min-height: 100vh;
-  margin: 0;
-  background:
-    radial-gradient(circle at 16% 14%, rgb(47 108 104 / 20%), transparent 30%),
-    radial-gradient(circle at 82% 76%, rgb(132 80 44 / 9%), transparent 34%),
-    linear-gradient(145deg, #081a1e, #041013 68%);
+  min-height: 100dvh;
+  background: var(--color-paper);
 }
 
-body::after {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  opacity: 0.14;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.4'/%3E%3C/svg%3E");
-  pointer-events: none;
-  content: "";
+button,
+a,
+input {
+  -webkit-tap-highlight-color: transparent;
 }
 
 button,
 a {
-  -webkit-tap-highlight-color: transparent;
-}
-
-button:focus-visible,
-a:focus-visible {
-  outline: 2px solid var(--ice);
-  outline-offset: 3px;
+  transition:
+    color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
 }
 
 button {
-  font: inherit;
+  min-height: var(--control-height);
+  cursor: pointer;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-  }
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+[role="tab"]:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
 }

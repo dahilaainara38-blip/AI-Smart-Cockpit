@@ -10,7 +10,7 @@ const accent = computed(() => {
   if (props.vehicle?.ambientLight.power) {
     return props.vehicle.ambientLight.color;
   }
-  return "#8ee0c1";
+  return "var(--color-accent)";
 });
 </script>
 
@@ -24,7 +24,6 @@ const accent = computed(() => {
     :style="{ '--vehicle-accent': accent }"
   >
     <div class="direction north">N</div>
-    <div class="vehicle-halo" aria-hidden="true"></div>
     <svg
       viewBox="0 0 220 390"
       role="img"
@@ -49,8 +48,8 @@ const accent = computed(() => {
       <circle class="sensor" cx="110" cy="82" r="4" />
       <circle class="sensor" cx="110" cy="274" r="4" />
     </svg>
-    <span class="axis-label front">FRONT</span>
-    <span class="axis-label rear">REAR</span>
+    <span class="axis-label front">前</span>
+    <span class="axis-label rear">后</span>
   </div>
 </template>
 
@@ -71,31 +70,31 @@ const accent = computed(() => {
 }
 
 .body {
-  fill: rgb(91 136 131 / 8%);
-  stroke: rgb(173 220 211 / 46%);
+  fill: color-mix(in oklab, var(--color-accent) 8%, transparent);
+  stroke: var(--color-rule-2);
   stroke-width: 1.3;
 }
 
 .glass {
-  fill: rgb(101 176 170 / 9%);
-  stroke: rgb(183 228 219 / 29%);
+  fill: color-mix(in oklab, var(--color-ink) 8%, transparent);
+  stroke: var(--color-rule-2);
   stroke-width: 1;
 }
 
 .glass.rear {
-  fill: rgb(101 176 170 / 5%);
+  fill: color-mix(in oklab, var(--color-ink) 4%, transparent);
 }
 
 .pillar,
 .centerline {
   fill: none;
-  stroke: rgb(183 228 219 / 13%);
+  stroke: var(--color-rule);
   stroke-width: 1;
 }
 
 .wheel {
-  fill: #0a1214;
-  stroke: rgb(173 220 211 / 20%);
+  fill: var(--color-paper);
+  stroke: var(--color-rule-2);
   stroke-width: 1;
 }
 
@@ -104,7 +103,6 @@ const accent = computed(() => {
   stroke: var(--vehicle-accent);
   stroke-width: 2.2;
   stroke-linecap: round;
-  filter: drop-shadow(0 0 5px var(--vehicle-accent));
   opacity: 0.78;
 }
 
@@ -113,30 +111,16 @@ const accent = computed(() => {
   opacity: 0.52;
 }
 
-.vehicle-halo {
-  position: absolute;
-  inset: 9% 13%;
-  border-radius: 48%;
-  background: radial-gradient(circle, rgb(104 196 183 / 11%), transparent 68%);
-  filter: blur(16px);
-}
-
-.climate-on .vehicle-halo {
-  background: radial-gradient(circle, color-mix(in srgb, var(--vehicle-accent) 16%, transparent), transparent 68%);
-}
-
 .locked :deep(.body) {
-  stroke: rgb(142 224 193 / 54%);
+  stroke: var(--color-live);
 }
 
 .axis-label,
 .direction {
   position: absolute;
   z-index: 3;
-  color: #64817e;
-  font-family: var(--font-data);
-  font-size: 0.48rem;
-  letter-spacing: 0.13em;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .axis-label {
@@ -155,6 +139,6 @@ const accent = computed(() => {
 .direction {
   top: -4%;
   right: 0;
-  color: #e7a06a;
+  color: var(--color-accent);
 }
 </style>

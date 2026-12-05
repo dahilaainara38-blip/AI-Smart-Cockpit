@@ -211,11 +211,11 @@ onBeforeUnmount(() => {
   <div class="mobile-control">
     <header class="control-heading">
       <div>
-        <span>REMOTE CONTROL</span>
         <h1>远程控制</h1>
+        <p>按用途切换，所有设备共用同一份车辆状态。</p>
       </div>
       <span class="command-state" :class="{ working: commandPending }">
-        {{ commandPending ? "EXECUTING" : "READY" }}
+        {{ commandPending ? "正在执行" : "可以操作" }}
       </span>
     </header>
 
@@ -227,7 +227,7 @@ onBeforeUnmount(() => {
         :class="{ active: activePanel === 'climate' }"
         @click="activePanel = 'climate'"
       >
-        气候
+        空调
       </button>
       <button
         type="button"
@@ -261,11 +261,11 @@ onBeforeUnmount(() => {
     <section v-if="activePanel === 'climate'" class="control-stack">
       <article class="control-card climate-master">
         <div>
-          <span>CLIMATE SYSTEM</span>
-          <strong>{{ state?.climate.power ? "空调运行中" : "空调已关闭" }}</strong>
+          <span>空调</span>
+          <strong>{{ state?.climate.power ? "正在运行" : "已关闭" }}</strong>
           <small>
-            当前 {{ state?.climate.temperature ?? "--" }}°C · 风量
-            {{ state?.climate.fanLevel ?? "--" }}
+            当前 {{ state?.climate.temperature ?? "--" }}°C，风速
+            {{ state?.climate.fanLevel ?? "--" }} 档
           </small>
         </div>
         <button
@@ -276,14 +276,14 @@ onBeforeUnmount(() => {
           :disabled="commandPending"
           @click="toggleClimatePower"
         >
-          {{ state?.climate.power ? "ON" : "OFF" }}
+          {{ state?.climate.power ? "关闭" : "开启" }}
         </button>
       </article>
 
       <article class="control-card temperature-card">
         <div class="card-heading">
-          <span>目标温度</span>
-          <small>{{ MIN_TEMPERATURE }}–{{ MAX_TEMPERATURE }}°C</small>
+          <h2>目标温度</h2>
+          <small>{{ MIN_TEMPERATURE }} 至 {{ MAX_TEMPERATURE }}°C</small>
         </div>
         <div class="temperature-stepper">
           <button
@@ -295,7 +295,7 @@ onBeforeUnmount(() => {
             −
           </button>
           <div>
-            <strong>{{ selectedTemperature }}</strong>
+            <strong class="figure">{{ selectedTemperature }}</strong>
             <span>°C</span>
           </div>
           <button
@@ -313,17 +313,19 @@ onBeforeUnmount(() => {
           :disabled="commandPending || !temperatureChanged"
           @click="applyTemperature"
         >
-          {{ commandPending
-            ? "正在下发指令"
-            : temperatureChanged
-              ? `应用 ${selectedTemperature}°C`
-              : "温度已同步" }}
+          {{
+            commandPending
+              ? "正在下发指令"
+              : temperatureChanged
+                ? `应用 ${selectedTemperature}°C`
+                : "温度已同步"
+          }}
         </button>
       </article>
 
       <article class="control-card">
         <div class="card-heading">
-          <span>座椅通风</span>
+          <h2>座椅通风</h2>
           <small>当前 {{ state?.seat.ventilation ?? 0 }} 档</small>
         </div>
         <div class="level-grid" aria-label="座椅通风档位">
@@ -335,7 +337,7 @@ onBeforeUnmount(() => {
             :disabled="commandPending"
             @click="setSeatVentilation(level - 1)"
           >
-            <span>{{ level - 1 }}</span>
+            <span class="figure">{{ level - 1 }}</span>
             <small>{{ level === 1 ? "关闭" : "档" }}</small>
           </button>
         </div>
@@ -343,7 +345,7 @@ onBeforeUnmount(() => {
 
       <article class="control-card">
         <div class="card-heading">
-          <span>风速</span>
+          <h2>风速</h2>
           <small>当前 {{ state?.climate.fanLevel ?? 0 }} 档</small>
         </div>
         <div class="level-grid fan-level-grid">
@@ -355,7 +357,7 @@ onBeforeUnmount(() => {
             :disabled="commandPending"
             @click="fanLevel = level - 1"
           >
-            <span>{{ level - 1 }}</span>
+            <span class="figure">{{ level - 1 }}</span>
             <small>{{ level === 1 ? "关闭" : "档" }}</small>
           </button>
         </div>
@@ -371,9 +373,11 @@ onBeforeUnmount(() => {
 
       <article class="control-card air-care-card">
         <div>
-          <span>AIR CARE</span>
-          <strong>{{ state?.airCare.mode ?? "AUTO" }}</strong>
-          <small>湿度 {{ state?.airCare.humidity ?? "--" }}%</small>
+          <span>空气护理</span>
+          <strong>
+            {{ state?.airCare.mode ?? "AUTO" }}，湿度
+            {{ state?.airCare.humidity ?? "--" }}%
+          </strong>
         </div>
         <button
           class="primary-action"
@@ -389,8 +393,8 @@ onBeforeUnmount(() => {
     <section v-else-if="activePanel === 'cabin'" class="control-stack">
       <article class="control-card window-card">
         <div class="card-heading">
-          <span>全部车窗</span>
-          <strong>{{ windowPercent }}%</strong>
+          <h2>全部车窗</h2>
+          <strong class="figure">{{ windowPercent }}%</strong>
         </div>
         <div class="window-preview" aria-hidden="true">
           <i
@@ -421,7 +425,7 @@ onBeforeUnmount(() => {
       <article class="control-card">
         <div class="ambient-heading">
           <div class="card-heading">
-            <span>氛围灯</span>
+            <h2>氛围灯</h2>
             <small>当前亮度 {{ brightness }}%</small>
           </div>
           <button
@@ -432,7 +436,7 @@ onBeforeUnmount(() => {
             :disabled="commandPending"
             @click="toggleAmbientPower"
           >
-            {{ state?.ambientLight.power ? "ON" : "OFF" }}
+            {{ state?.ambientLight.power ? "关闭" : "开启" }}
           </button>
         </div>
         <div class="color-grid">
@@ -462,7 +466,7 @@ onBeforeUnmount(() => {
             aria-label="氛围灯亮度"
             @change="applyAmbientBrightness"
           />
-          <span>{{ brightness }}</span>
+          <span class="figure">{{ brightness }}</span>
         </div>
       </article>
     </section>
@@ -470,7 +474,7 @@ onBeforeUnmount(() => {
     <section v-else-if="activePanel === 'media'" class="control-stack">
       <article class="control-card">
         <div class="card-heading">
-          <span>座舱音量</span>
+          <h2>座舱音量</h2>
           <small>{{ state?.audio.muted ? "已静音" : `${volume}%` }}</small>
         </div>
         <input
@@ -492,7 +496,7 @@ onBeforeUnmount(() => {
             应用音量
           </button>
           <button
-            class="primary-action"
+            class="quiet-action"
             type="button"
             :disabled="commandPending"
             @click="toggleMute"
@@ -504,8 +508,8 @@ onBeforeUnmount(() => {
 
       <article class="control-card">
         <div class="card-heading">
-          <span>Mock 车载音乐</span>
-          <small>{{ state?.audio.playing ? "PLAYING" : "PAUSED" }}</small>
+          <h2>模拟车载音乐</h2>
+          <small>{{ state?.audio.playing ? "播放中" : "已暂停" }}</small>
         </div>
         <strong class="media-track">
           {{ state?.audio.track || "城市夜航" }}
@@ -536,12 +540,12 @@ onBeforeUnmount(() => {
             />
           </svg>
         </div>
-        <span>DOOR SECURITY</span>
+        <span>车门安全</span>
         <strong>{{ state?.doors.locked ? "车辆已锁定" : "车辆已解锁" }}</strong>
         <p>
           {{ unlockArmed
-            ? "解锁需要再次点击确认，操作将在 5 秒后取消。"
-            : "远程解锁属于安全操作，执行结果以车辆设备回传为准。" }}
+            ? "解锁需要再次点击确认，操作会在 5 秒后取消。"
+            : "远程解锁属于安全操作，结果以车辆设备回传为准。" }}
         </p>
         <button
           class="primary-action"
@@ -576,201 +580,169 @@ onBeforeUnmount(() => {
 .mobile-control {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 10px 20px 24px;
+  gap: var(--space-lg);
+  padding: var(--space-sm) var(--space-md) var(--space-xl);
 }
 
 .control-heading {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-}
-
-.control-heading span,
-.control-heading small,
-.control-card span,
-.control-card small,
-.command-state,
-.level-grid,
-.security-hero,
-.security-facts {
-  font-family: var(--font-data);
-}
-
-.control-heading > div > span {
-  color: var(--mobile-muted);
-  font-size: 0.56rem;
-  letter-spacing: 0.12em;
+  gap: var(--space-md);
 }
 
 .control-heading h1 {
-  margin: 7px 0 0;
   font-family: var(--font-display);
-  font-size: clamp(2.45rem, 12vw, 4rem);
+  font-size: var(--text-display-s);
   font-weight: 400;
-  letter-spacing: -0.065em;
-  line-height: 0.95;
+  line-height: 1;
+}
+
+.control-heading p {
+  margin-top: var(--space-xs);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
 }
 
 .command-state {
-  margin-bottom: 5px;
-  color: var(--mobile-mint);
-  font-size: 0.51rem;
-  letter-spacing: 0.1em;
+  color: var(--color-live);
+  font-size: var(--text-xs);
+  white-space: nowrap;
 }
 
 .command-state.working {
-  color: var(--mobile-copper);
+  color: var(--color-accent);
 }
 
 .panel-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  padding: 4px;
-  border: 1px solid var(--mobile-line);
-  border-radius: 15px;
-  background: var(--mobile-surface);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2xs);
+  padding: var(--space-2xs);
+  border-radius: var(--radius-pill);
+  background: var(--color-paper-2);
 }
 
 .panel-tabs button {
-  min-height: 42px;
+  min-height: var(--hit-target);
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--mobile-muted);
-  font: inherit;
-  font-size: 0.76rem;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.panel-tabs button:hover,
+.panel-tabs button.active {
+  background: var(--color-paper-3);
+  color: var(--color-ink);
 }
 
 .panel-tabs button.active {
-  background: var(--mobile-raised);
-  color: var(--mobile-ink);
-  box-shadow: inset 0 0 0 1px var(--mobile-line);
-}
-
-.media-actions {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr;
-  gap: 8px;
-}
-
-.media-track {
-  display: block;
-  margin-top: 4px;
-  font-family: var(--font-display);
-  font-size: 1.6rem;
-  font-weight: 400;
-  letter-spacing: -0.035em;
-}
-
-.media-artist {
-  display: block;
-  margin: -9px 0 4px;
-  color: var(--mobile-muted);
-  font-size: 0.62rem;
+  border: 1px solid var(--color-rule-2);
 }
 
 .control-stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-md);
+}
+
+.control-card,
+.security-hero {
+  padding: var(--space-lg);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-2);
 }
 
 .control-card {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 20px;
-  border: 1px solid var(--mobile-line);
-  border-radius: 23px;
-  background: var(--mobile-surface);
+  gap: var(--space-md);
 }
 
-.control-card.climate-master {
-  flex-direction: row;
+.card-heading,
+.climate-master,
+.ambient-heading,
+.brightness-control,
+.media-actions,
+.security-facts {
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  background:
-    radial-gradient(circle at 90% 50%, rgb(231 160 106 / 11%), transparent 40%),
-    var(--mobile-surface);
+  gap: var(--space-sm);
 }
 
-.climate-master > div {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.climate-master span,
-.card-heading small,
-.security-facts span {
-  color: var(--mobile-muted);
-  font-size: 0.51rem;
-  letter-spacing: 0.07em;
-}
-
-.climate-master strong {
-  font-size: 0.95rem;
+.card-heading h2 {
+  font-family: var(--font-body);
+  font-size: var(--text-lg);
   font-weight: 500;
 }
 
-.climate-master small {
-  color: var(--mobile-muted);
-  font-size: 0.58rem;
+.card-heading small,
+.control-card > div > span,
+.control-card > div > small,
+.media-artist,
+.security-facts span {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
-.power-switch {
-  min-width: 54px;
-  min-height: 34px;
-  border: 1px solid var(--mobile-line);
-  border-radius: 999px;
+.climate-master {
+  background: var(--color-paper-3);
+}
+
+.climate-master > div,
+.air-care-card > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.climate-master strong,
+.air-care-card strong {
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.power-switch,
+.quiet-action {
+  min-height: var(--hit-target);
+  padding-inline: var(--space-md);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--mobile-muted);
-  font: inherit;
-  font-size: 0.61rem;
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.power-switch:hover:not(:disabled),
+.quiet-action:hover:not(:disabled) {
+  background: var(--color-paper-3);
 }
 
 .power-switch.active {
-  border-color: rgb(142 224 193 / 32%);
-  color: var(--mobile-mint);
-  background: rgb(142 224 193 / 8%);
-}
-
-.card-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  color: var(--mobile-ink);
-  font-family: var(--font-body);
-  font-size: 0.86rem;
-}
-
-.card-heading strong {
-  color: var(--mobile-copper);
-  font-family: var(--font-display);
-  font-size: 1.35rem;
-  font-weight: 500;
+  border-color: var(--color-live);
+  color: var(--color-live);
 }
 
 .temperature-stepper {
   display: grid;
-  grid-template-columns: 58px 1fr 58px;
+  grid-template-columns: var(--hit-target) minmax(0, 1fr) var(--hit-target);
+  gap: var(--space-sm);
   align-items: center;
 }
 
 .temperature-stepper button {
-  width: 52px;
-  height: 52px;
-  border: 1px solid var(--mobile-line);
+  width: var(--hit-target);
+  min-height: var(--hit-target);
+  border: 1px solid var(--color-rule-2);
   border-radius: 50%;
   background: transparent;
-  color: var(--mobile-ink);
-  font-size: 1.5rem;
-  font-weight: 300;
-}
-
-.temperature-stepper button:disabled {
-  opacity: 0.35;
+  color: var(--color-ink);
+  font-size: var(--text-xl);
 }
 
 .temperature-stepper > div {
@@ -781,272 +753,255 @@ onBeforeUnmount(() => {
 
 .temperature-stepper strong {
   font-family: var(--font-display);
-  font-size: 5.7rem;
-  font-weight: 300;
-  letter-spacing: -0.09em;
+  font-size: clamp(4rem, 20vw, 6rem);
+  font-weight: 400;
   line-height: 0.85;
 }
 
 .temperature-stepper span {
-  margin: 8px 0 0 5px;
-  color: var(--mobile-copper);
-  font-family: var(--font-data);
-  font-size: 0.65rem;
+  color: var(--color-muted);
+  font-family: var(--font-outlier);
+  font-size: var(--text-sm);
 }
 
 .primary-action {
-  min-height: 48px;
-  border: 1px solid rgb(142 224 193 / 28%);
-  border-radius: 14px;
-  background: rgb(142 224 193 / 8%);
-  color: var(--mobile-mint);
-  font: inherit;
-  font-size: 0.78rem;
+  min-height: var(--hit-target);
+  padding-inline: var(--space-lg);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  font-size: var(--text-sm);
   font-weight: 500;
+  white-space: nowrap;
 }
 
-.primary-action:disabled {
-  border-color: var(--mobile-line);
-  background: rgb(255 255 255 / 2%);
-  color: var(--mobile-muted);
+.primary-action:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-accent) 84%, var(--color-ink));
 }
 
-.primary-action.danger {
-  border-color: rgb(255 136 120 / 42%);
-  color: var(--mobile-danger);
-  background: rgb(255 136 120 / 9%);
+.primary-action.danger,
+.primary-action.armed {
+  background: var(--color-error);
+  color: var(--color-accent-ink);
+}
+
+.primary-action:disabled,
+.power-switch:disabled,
+.quiet-action:disabled,
+.level-grid button:disabled,
+.color-grid button:disabled,
+.temperature-stepper button:disabled {
+  border-color: var(--color-rule);
+  background: var(--color-paper-2);
+  color: var(--color-muted);
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .level-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-xs);
 }
 
 .fan-level-grid {
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
-.fan-level-grid button {
-  min-height: 52px;
+.level-grid button {
+  height: var(--hit-target);
+  min-height: var(--hit-target);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-card);
+  background: transparent;
+  color: var(--color-muted);
+}
+
+.level-grid button:hover:not(:disabled),
+.level-grid button.active {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.level-grid .figure {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+}
+
+.level-grid small {
+  font-size: var(--text-xs);
 }
 
 .air-care-card {
   flex-direction: row;
   align-items: center;
-  justify-content: space-between;
-}
-
-.air-care-card > div {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.air-care-card span,
-.air-care-card small {
-  color: var(--mobile-muted);
-  font-size: 0.54rem;
 }
 
 .air-care-card .primary-action {
   width: auto;
-  min-width: 96px;
-}
-
-.level-grid button {
-  min-height: 62px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--mobile-line);
-  border-radius: 14px;
-  background: transparent;
-  color: var(--mobile-muted);
-}
-
-.level-grid button.active {
-  border-color: rgb(231 160 106 / 35%);
-  color: var(--mobile-copper);
-  background: rgb(231 160 106 / 6%);
-}
-
-.level-grid span {
-  font-family: var(--font-display);
-  font-size: 1.45rem;
-}
-
-.level-grid small {
-  font-size: 0.48rem;
+  min-width: 108px;
 }
 
 .window-preview {
-  height: 84px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 7px;
-  padding: 8px;
-  border: 1px solid var(--mobile-line);
-  border-radius: 15px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-xs);
+  min-height: 84px;
+  padding: var(--space-sm);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-3);
 }
 
 .window-preview i {
   position: relative;
-  overflow: hidden;
-  border: 1px solid rgb(173 220 211 / 20%);
-  border-radius: 7px 7px 3px 3px;
+  min-height: 60px;
+  overflow: clip;
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--space-xs);
 }
 
 .window-preview i::after {
   position: absolute;
-  inset: 0 0 auto;
-  height: calc(var(--opening) * 0.7);
-  background: linear-gradient(180deg, rgb(142 224 193 / 15%), transparent);
+  inset: auto 0 0;
+  height: var(--opening);
+  background: color-mix(in oklab, var(--color-accent) 24%, transparent);
   content: "";
 }
 
 .mobile-range {
   width: 100%;
-  accent-color: var(--mobile-mint);
-}
-
-.ambient-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  min-height: var(--hit-target);
+  accent-color: var(--color-accent);
 }
 
 .color-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-xs);
 }
 
 .color-grid button {
-  min-height: 67px;
+  min-height: var(--hit-target);
   display: flex;
-  flex-direction: column;
-  gap: 7px;
+  gap: var(--space-xs);
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--mobile-line);
-  border-radius: 15px;
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--mobile-muted);
-  font: inherit;
-  font-size: 0.61rem;
+  color: var(--color-ink-2);
+  font-size: var(--text-xs);
 }
 
+.color-grid button:hover:not(:disabled),
 .color-grid button.active {
-  border-color: color-mix(in srgb, var(--swatch) 55%, transparent);
-  color: var(--mobile-ink);
+  border-color: var(--color-accent);
 }
 
 .color-grid i {
-  width: 20px;
-  height: 20px;
+  width: var(--space-sm);
+  height: var(--space-sm);
   border-radius: 50%;
   background: var(--swatch);
-  box-shadow: 0 0 16px color-mix(in srgb, var(--swatch) 32%, transparent);
-}
-
-.brightness-control {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 12px;
-  align-items: center;
 }
 
 .brightness-control span {
-  color: var(--mobile-copper);
-  font-family: var(--font-data);
-  font-size: 0.7rem;
+  min-width: 2.5ch;
+  color: var(--color-ink-2);
+  font-family: var(--font-outlier);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+.media-actions {
+  align-items: stretch;
+}
+
+.media-actions > * {
+  flex: 1;
+}
+
+.media-track {
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 400;
 }
 
 .security-hero {
   display: flex;
   flex-direction: column;
-  gap: 10px;
   align-items: center;
-  padding: 30px 22px 22px;
-  border: 1px solid var(--mobile-line);
-  border-radius: 28px;
-  background:
-    radial-gradient(circle at 50% 24%, rgb(142 224 193 / 12%), transparent 38%),
-    var(--mobile-surface);
+  gap: var(--space-sm);
   text-align: center;
+  background: var(--color-paper-3);
 }
 
 .security-symbol {
-  width: 76px;
-  height: 76px;
   display: grid;
+  width: 64px;
+  height: 64px;
   place-items: center;
-  margin-bottom: 4px;
-  border: 1px solid rgb(142 224 193 / 28%);
+  border: 1px solid var(--color-live);
   border-radius: 50%;
-  color: var(--mobile-mint);
-  background: rgb(142 224 193 / 6%);
+  color: var(--color-live);
 }
 
 .security-symbol.unlocked {
-  border-color: rgb(255 136 120 / 30%);
-  color: var(--mobile-danger);
-  background: rgb(255 136 120 / 6%);
+  border-color: var(--color-error);
+  color: var(--color-error);
 }
 
 .security-symbol svg {
-  width: 32px;
+  width: 28px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.4;
+  stroke-width: 1.5;
   stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .security-hero > span {
-  color: var(--mobile-muted);
-  font-size: 0.52rem;
-  letter-spacing: 0.1em;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .security-hero > strong {
-  font-family: var(--font-display);
-  font-size: 2.2rem;
-  font-weight: 400;
-  letter-spacing: -0.04em;
+  font-size: var(--text-lg);
+  font-weight: 500;
 }
 
 .security-hero p {
-  max-width: 30ch;
-  margin: 0 0 8px;
-  color: var(--mobile-muted);
-  font-family: var(--font-body);
-  font-size: 0.72rem;
-  line-height: 1.65;
+  max-width: 36ch;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.55;
 }
 
 .security-hero .primary-action {
   width: 100%;
+  margin-top: var(--space-xs);
 }
 
 .security-facts {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .security-facts > div {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--space-xs);
+  min-width: 0;
 }
 
 .security-facts strong {
-  font-family: var(--font-body);
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
   font-weight: 500;
 }
 </style>

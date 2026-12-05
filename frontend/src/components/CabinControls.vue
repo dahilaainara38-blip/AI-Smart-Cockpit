@@ -4,9 +4,9 @@ import { storeToRefs } from "pinia";
 import { useVehicleStore } from "../stores/vehicle";
 
 const COLORS = [
-  { name: "ICE", value: "#83C7C1" },
-  { name: "COPPER", value: "#DC955D" },
-  { name: "COBALT", value: "#4A90E2" },
+  { name: "冰川青", value: "#83C7C1" },
+  { name: "暖铜", value: "#DC955D" },
+  { name: "钴蓝", value: "#4A90E2" },
 ];
 
 const store = useVehicleStore();
@@ -106,10 +106,10 @@ async function toggleDoorLock() {
   <div class="cabin-controls">
     <div class="section-title">
       <div>
-        <span>WINDOW SYSTEM</span>
-        <strong>车窗开度</strong>
+        <span>车窗</span>
+        <strong>全部车窗开度</strong>
       </div>
-      <b>{{ windowPercent }}<small>%</small></b>
+      <b class="figure">{{ windowPercent }}<small>%</small></b>
     </div>
 
     <div class="window-visual" aria-hidden="true">
@@ -131,7 +131,7 @@ async function toggleDoorLock() {
     />
 
     <button
-      class="compact-action"
+      class="quiet-action"
       type="button"
       :disabled="commandPending"
       @click="applyWindow"
@@ -139,12 +139,10 @@ async function toggleDoorLock() {
       应用车窗开度
     </button>
 
-    <div class="section-rule"></div>
-
     <div class="section-title ambient-title">
       <div>
-        <span>AMBIENT LIGHT</span>
-        <strong>氛围灯</strong>
+        <span>氛围灯</span>
+        <strong>颜色与亮度</strong>
       </div>
       <button
         class="power-toggle"
@@ -153,7 +151,7 @@ async function toggleDoorLock() {
         :disabled="commandPending"
         @click="toggleAmbient"
       >
-        {{ state?.ambientLight.power ? "ON" : "OFF" }}
+        {{ state?.ambientLight.power ? "开启" : "关闭" }}
       </button>
     </div>
 
@@ -175,7 +173,7 @@ async function toggleDoorLock() {
     </div>
 
     <div class="brightness-line">
-      <span>BRIGHTNESS</span>
+      <span>亮度</span>
       <input
         v-model.number="brightness"
         class="range"
@@ -186,19 +184,18 @@ async function toggleDoorLock() {
         aria-label="氛围灯亮度"
         @change="applyBrightness"
       />
-      <b>{{ brightness }}</b>
+      <b class="figure">{{ brightness }}</b>
     </div>
-
-    <div class="section-rule"></div>
 
     <div class="door-line">
       <div>
-        <span>DOOR SECURITY</span>
+        <span>车门安全</span>
         <strong>
           {{ state?.doors.locked ? "车门已锁定" : "车门已解锁" }}
         </strong>
       </div>
       <button
+        class="quiet-action"
         type="button"
         :class="{ armed: unlockArmed }"
         :disabled="commandPending"
@@ -216,8 +213,8 @@ async function toggleDoorLock() {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 12px;
-  padding-top: 18px;
+  gap: var(--space-md);
+  padding-top: var(--space-lg);
 }
 
 .section-title,
@@ -226,178 +223,155 @@ async function toggleDoorLock() {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-sm);
 }
 
 .section-title > div,
 .door-line > div {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--space-xs);
 }
 
 .section-title span,
 .door-line span,
 .brightness-line span {
-  color: var(--text-muted);
-  font-family: var(--font-data);
-  font-size: 0.57rem;
-  letter-spacing: 0.1em;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .section-title strong,
 .door-line strong {
-  font-size: 0.9rem;
+  font-size: var(--text-md);
   font-weight: 500;
 }
 
-.section-title b {
+.section-title > b {
+  color: var(--color-accent);
   font-family: var(--font-display);
-  font-size: 2.2rem;
-  font-weight: 300;
-  letter-spacing: -0.05em;
+  font-size: var(--text-2xl);
+  font-weight: 400;
 }
 
 .section-title small {
-  margin-left: 3px;
-  color: var(--copper);
-  font-family: var(--font-data);
-  font-size: 0.5rem;
+  color: var(--color-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
 }
 
 .window-visual {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 5px;
-  height: 42px;
-  padding: 5px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-xs);
+  min-height: 80px;
+  padding: var(--space-sm);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-3);
 }
 
 .window-visual i {
   position: relative;
-  overflow: hidden;
-  border: 1px solid rgb(131 199 193 / 22%);
-  background: rgb(8 29 32 / 70%);
+  min-height: 56px;
+  overflow: clip;
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--space-xs);
 }
 
 .window-visual i::after {
   position: absolute;
   inset: auto 0 0;
   height: var(--opening);
-  background: linear-gradient(to top, rgb(131 199 193 / 24%), transparent);
-  transition: height 180ms ease;
+  background: color-mix(in oklab, var(--color-accent) 24%, transparent);
   content: "";
 }
 
 .range {
   width: 100%;
-  height: 3px;
-  accent-color: var(--copper);
-  cursor: pointer;
+  min-height: var(--hit-target);
+  accent-color: var(--color-accent);
 }
 
-.compact-action,
-.door-line button {
-  min-height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--line-bright);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.68rem;
-  cursor: pointer;
-}
-
-.compact-action:hover:not(:disabled),
-.door-line button:hover:not(:disabled) {
-  border-color: var(--copper);
-  color: var(--text-primary);
-}
-
-.section-rule {
-  height: 1px;
-  background: var(--line);
-}
-
+.quiet-action,
 .power-toggle {
-  min-width: 58px;
-  min-height: 28px;
-  border: 1px solid var(--line-bright);
-  border-radius: 999px;
+  min-height: var(--hit-target);
+  padding-inline: var(--space-md);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--text-muted);
-  font-family: var(--font-data);
-  font-size: 0.6rem;
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  white-space: nowrap;
 }
 
-.power-toggle.active {
-  border-color: var(--ice);
-  color: var(--ice);
+.quiet-action:hover:not(:disabled),
+.power-toggle:hover:not(:disabled) {
+  background: var(--color-paper-3);
+}
+
+.quiet-action:disabled,
+.power-toggle:disabled {
+  border-color: var(--color-rule);
+  background: var(--color-paper-2);
+  color: var(--color-muted);
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.power-toggle.active,
+.quiet-action.armed {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.ambient-title {
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-rule);
 }
 
 .color-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-xs);
 }
 
 .color-row button {
-  display: flex;
+  min-height: var(--hit-target);
+  display: inline-flex;
+  gap: var(--space-xs);
   align-items: center;
-  gap: 6px;
-  padding: 7px 8px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
+  justify-content: center;
+  padding-inline: var(--space-xs);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--text-muted);
-  font-family: var(--font-data);
-  font-size: 0.53rem;
-  cursor: pointer;
+  color: var(--color-ink-2);
+  font-size: var(--text-xs);
+  white-space: nowrap;
 }
 
+.color-row button:hover:not(:disabled),
 .color-row button.selected {
-  border-color: var(--swatch);
-  color: var(--text-primary);
+  border-color: var(--color-accent);
 }
 
 .color-row i {
-  width: 9px;
-  height: 9px;
+  width: var(--space-sm);
+  height: var(--space-sm);
   border-radius: 50%;
   background: var(--swatch);
-  box-shadow: 0 0 10px var(--swatch);
-}
-
-.brightness-line .range {
-  flex: 1;
 }
 
 .brightness-line b {
-  min-width: 24px;
-  color: var(--text-secondary);
-  font-family: var(--font-data);
-  font-size: 0.6rem;
-  font-weight: 500;
+  min-width: 2.5ch;
+  color: var(--color-ink-2);
+  font-family: var(--font-outlier);
+  font-size: var(--text-sm);
+  text-align: right;
 }
 
 .door-line {
   margin-top: auto;
-}
-
-.door-line button {
-  min-width: 128px;
-}
-
-.door-line button.armed {
-  border-color: var(--copper);
-  color: var(--copper);
-}
-
-button:disabled,
-input:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-rule);
 }
 </style>

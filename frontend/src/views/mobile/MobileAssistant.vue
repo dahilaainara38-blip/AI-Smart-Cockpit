@@ -20,11 +20,7 @@ const input = ref("");
 const inputWasVoice = ref(false);
 const conversation = ref<HTMLElement>();
 
-const SUGGESTIONS = [
-  "看看目的地天气，如果下雨就不放音乐了，空调开除湿",
-  "把音量调到30",
-  "帮我找附近的餐厅",
-];
+const SUGGESTIONS = ["看看天气并除湿", "把音量调到30", "帮我找附近的餐厅"];
 
 const statusCopy = computed(() => {
   if (pending.value) {
@@ -76,26 +72,45 @@ function acceptVoicePartial(transcript: string) {
 function markTypedInput() {
   inputWasVoice.value = false;
 }
+
+function interpreterLabel(source: string) {
+  return (
+    {
+      RULE_BASED: "规则解析",
+      LLM: "模型解析",
+      DEEPSEEK: "DeepSeek",
+      DEEPSEEK_TOOL_CALL: "DeepSeek 工具调用",
+      DEEPSEEK_DYNAMIC: "DeepSeek 动态规划",
+      DEEPSEEK_TOOL_CONFIRMATION: "等待确认",
+      CONFIRMATION: "确认执行",
+      DOMAIN_WORKFLOW: "跨域工作流",
+      MEMORY_SERVICE: "记忆服务",
+    }[source] ?? source
+  );
+}
+
+function cardTypeLabel(type: string) {
+  return (
+    {
+      WEATHER: "天气",
+      MUSIC: "音乐",
+      RESTAURANTS: "附近餐厅",
+    }[type] ?? type
+  );
+}
 </script>
 
 <template>
   <div class="mobile-assistant">
     <header class="assistant-heading">
       <div>
-        <span>CABIN INTELLIGENCE</span>
         <h1>AI 座舱助手</h1>
+        <p>{{ statusCopy }}</p>
       </div>
-      <div class="assistant-orb" :class="{ working: pending }" aria-hidden="true">
-        <i></i><i></i><i></i>
-        <strong>AI</strong>
-      </div>
+      <span class="assistant-state">
+        {{ messages.length === 0 ? "等待首次请求" : interpreterLabel(interpreter) }}
+      </span>
     </header>
-
-    <p class="assistant-status" aria-live="polite">
-      <span></span>
-      {{ statusCopy }}
-      <small>{{ messages.length === 0 ? "等待首次请求" : interpreter }}</small>
-    </p>
 
     <section
       ref="conversation"
@@ -104,9 +119,9 @@ function markTypedInput() {
       aria-live="polite"
     >
       <div v-if="messages.length === 0" class="assistant-empty">
+        <h2>直接说，哪里需要调整</h2>
         <p>
-          直接说要调整什么。我会读取真实车辆状态，
-          需要确认的操作会先停下来询问你。
+          我会读取真实车辆状态。需要确认的操作会先停下来询问你。
         </p>
         <div class="suggestion-list">
           <button
@@ -127,7 +142,7 @@ function markTypedInput() {
           class="mobile-message"
           :class="message.role"
         >
-          <span>{{ message.role === "user" ? "YOU" : "ASSISTANT" }}</span>
+          <span>{{ message.role === "user" ? "你" : "助手" }}</span>
           <p>{{ message.text }}</p>
           <div v-if="message.cards?.length" class="mobile-domain-cards">
             <article
@@ -135,7 +150,7 @@ function markTypedInput() {
               :key="`${message.id}-${card.type}`"
               :class="`domain-${card.type.toLowerCase()}`"
             >
-              <span>{{ card.type }} · {{ card.status }}</span>
+              <span>{{ cardTypeLabel(card.type) }}</span>
               <strong>{{ card.title }}</strong>
               <p>{{ card.summary }}</p>
               <dl>
@@ -148,10 +163,11 @@ function markTypedInput() {
           </div>
           <div class="mobile-message-footer">
             <small v-if="message.toolName">
-              {{ message.interpreter }} ·
-              {{ message.commandCount && message.commandCount > 1
-                ? `${message.commandCount} 个车辆动作`
-                : message.toolName }}
+              {{
+                message.commandCount && message.commandCount > 1
+                  ? `工作流执行 ${message.commandCount} 项车辆操作`
+                  : `通过 ${interpreterLabel(message.interpreter ?? "RULE_BASED")} 完成`
+              }}
             </small>
             <VoiceSpeakButton
               v-if="message.role === 'assistant'"
@@ -171,8 +187,8 @@ function markTypedInput() {
       v-if="sessionState === 'AWAITING_CONFIRMATION'"
       class="confirmation-card"
     >
-      <span>需要你的许可</span>
-      <strong>这些操作会改变车辆状态</strong>
+      <strong>这一步会改变车辆状态</strong>
+      <p>确认后才会执行，也可以直接取消。</p>
       <div>
         <button type="button" :disabled="pending" @click="submitMessage('不用')">
           不用
@@ -201,142 +217,51 @@ function markTypedInput() {
           @transcript="acceptVoiceTranscript"
         />
         <button type="submit" :disabled="pending || !input.trim()">
-          {{ pending ? "…" : "发送" }}
+          {{ pending ? "执行中" : "发送" }}
         </button>
       </div>
-      <small>语音识别后请复核再发送 · 音频由后端语音服务处理</small>
+      <small>语音识别后请复核再发送。音频由后端语音服务处理。</small>
     </form>
   </div>
 </template>
 
 <style scoped lang="scss">
+/* Hallmark · dismissed F7 · repeated quiet surfaces group controls by task without decorative nesting */
+/* Hallmark · dropped "11:09" · replaced by a live clock, not a fixed figure */
 .mobile-assistant {
   min-height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 10px 20px 22px;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md) var(--space-lg);
 }
 
 .assistant-heading {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 20px;
-}
-
-.assistant-heading span,
-.assistant-status,
-.mobile-message > span,
-.mobile-message small,
-.assistant-thinking,
-.assistant-empty button,
-.confirmation-card span,
-.mobile-assistant-input label,
-.mobile-assistant-input small {
-  font-family: var(--font-data);
-}
-
-.assistant-heading > div:first-child > span {
-  color: var(--mobile-muted);
-  font-size: 0.55rem;
-  letter-spacing: 0.12em;
+  gap: var(--space-md);
 }
 
 .assistant-heading h1 {
-  margin: 7px 0 0;
   font-family: var(--font-display);
-  font-size: clamp(2.45rem, 12vw, 4rem);
+  font-size: var(--text-display-s);
   font-weight: 400;
-  letter-spacing: -0.065em;
-  line-height: 0.95;
+  line-height: 1;
+  text-wrap: balance;
 }
 
-.assistant-orb {
-  position: relative;
-  flex: 0 0 66px;
-  width: 66px;
-  height: 66px;
-  display: grid;
-  place-items: center;
-  border: 1px solid rgb(142 224 193 / 28%);
-  border-radius: 50%;
-  color: var(--mobile-mint);
-  background: radial-gradient(circle, rgb(142 224 193 / 11%), transparent 65%);
+.assistant-heading p {
+  margin-top: var(--space-xs);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
 
-.assistant-orb::before,
-.assistant-orb::after {
-  position: absolute;
-  inset: -7px;
-  border: 1px solid rgb(142 224 193 / 9%);
-  border-radius: 50%;
-  content: "";
-}
-
-.assistant-orb::after {
-  inset: -14px;
-  border-color: rgb(142 224 193 / 5%);
-}
-
-.assistant-orb i {
-  position: absolute;
-  top: 50%;
-  width: 2px;
-  height: 7px;
-  border-radius: 2px;
-  background: currentColor;
-}
-
-.assistant-orb i:nth-child(1) {
-  left: 24px;
-  transform: translateY(-9px) rotate(-18deg);
-}
-
-.assistant-orb i:nth-child(2) {
-  left: 31px;
-  height: 13px;
-  transform: translateY(-6px);
-}
-
-.assistant-orb i:nth-child(3) {
-  left: 38px;
-  transform: translateY(-9px) rotate(18deg);
-}
-
-.assistant-orb strong {
-  margin-top: 21px;
-  font-family: var(--font-data);
-  font-size: 0.51rem;
-  font-weight: 500;
-}
-
-.assistant-orb.working {
-  animation: assistant-pulse 1.1s ease-in-out infinite;
-}
-
-.assistant-status {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  margin: -3px 0 0;
-  color: var(--mobile-muted);
-  font-size: 0.55rem;
-}
-
-.assistant-status > span {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--mobile-mint);
-}
-
-.assistant-status small {
-  overflow: hidden;
-  margin-left: auto;
-  color: #5f7a76;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.assistant-state {
+  max-width: 42%;
+  color: var(--color-accent);
+  font-size: var(--text-xs);
+  text-align: right;
 }
 
 .mobile-conversation {
@@ -344,315 +269,322 @@ function markTypedInput() {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-sm);
   overflow-y: auto;
-  scrollbar-width: none;
-}
-
-.mobile-conversation::-webkit-scrollbar {
-  display: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-rule-2) transparent;
 }
 
 .assistant-empty {
-  margin: auto 0;
-  padding: 20px 0;
+  margin: var(--space-lg) 0 0;
+  padding-block: var(--space-lg);
+}
+
+.assistant-empty h2 {
+  font-family: var(--font-body);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  text-align: left;
+  text-wrap: balance;
 }
 
 .assistant-empty p {
-  max-width: 31ch;
-  margin: 0 auto 24px;
-  color: var(--mobile-muted);
-  font-size: 0.8rem;
-  line-height: 1.8;
-  text-align: center;
+  max-width: 42ch;
+  margin-top: var(--space-sm);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.65;
 }
 
 .suggestion-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  justify-content: center;
+  gap: var(--space-xs);
+  margin-top: var(--space-lg);
 }
 
 .suggestion-list button {
-  min-height: 40px;
-  padding: 0 14px;
-  border: 1px solid var(--mobile-line);
-  border-radius: 999px;
-  background: var(--mobile-surface);
-  color: #a9beba;
+  min-height: var(--hit-target);
+  padding: var(--space-xs) var(--space-md);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-paper-2);
+  color: var(--color-ink-2);
   font: inherit;
-  font-size: 0.62rem;
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.suggestion-list button:hover {
+  background: var(--color-paper-3);
+  color: var(--color-ink);
 }
 
 .mobile-message {
-  max-width: 88%;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 12px 14px;
-  border: 1px solid var(--mobile-line);
-  border-radius: 16px 16px 16px 5px;
-  background: var(--mobile-surface);
+  gap: var(--space-xs);
+  padding-block: var(--space-md);
+  border-top: 1px solid var(--color-rule);
+}
+
+.mobile-message:first-child {
+  border-top: 0;
 }
 
 .mobile-message.user {
-  align-self: flex-end;
-  border-color: rgb(231 160 106 / 22%);
-  border-radius: 16px 16px 5px;
-  background: rgb(85 53 34 / 22%);
+  padding-inline-start: var(--space-lg);
 }
 
 .mobile-message > span {
-  color: var(--mobile-mint);
-  font-size: 0.48rem;
-  letter-spacing: 0.08em;
+  color: var(--color-accent);
+  font-size: var(--text-xs);
 }
 
 .mobile-message.user > span {
-  color: var(--mobile-copper);
+  color: var(--color-accent-2);
 }
 
 .mobile-message p {
-  margin: 0;
-  font-size: 0.8rem;
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
   line-height: 1.65;
-}
-
-.mobile-message:has(.mobile-domain-cards) {
-  width: 100%;
-  max-width: 100%;
 }
 
 .mobile-domain-cards {
   display: grid;
-  gap: 8px;
-  margin-top: 7px;
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
 }
 
 .mobile-domain-cards article {
-  padding: 11px;
-  border: 1px solid var(--mobile-line);
-  border-radius: 12px;
-  background: rgb(5 20 22 / 55%);
+  padding: var(--space-md);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-2);
 }
 
 .mobile-domain-cards span {
-  color: var(--mobile-mint);
-  font-family: var(--font-data);
-  font-size: 0.46rem;
-  letter-spacing: 0.08em;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .mobile-domain-cards .domain-weather span,
 .mobile-domain-cards .domain-music span {
-  color: var(--mobile-copper);
+  color: var(--color-accent);
 }
 
 .mobile-domain-cards strong {
   display: block;
-  margin-top: 5px;
-  font-size: 0.76rem;
+  margin-top: var(--space-xs);
+  font-size: var(--text-sm);
   font-weight: 500;
 }
 
 .mobile-domain-cards p {
-  margin-top: 4px;
-  color: var(--mobile-muted);
-  font-size: 0.68rem;
+  margin-top: var(--space-xs);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .mobile-domain-cards dl {
   display: grid;
-  gap: 4px;
-  margin: 8px 0 0;
-  padding-top: 7px;
-  border-top: 1px solid var(--mobile-line);
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0 0;
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--color-rule);
 }
 
 .mobile-domain-cards dl div {
   display: flex;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-sm);
 }
 
 .mobile-domain-cards dt,
 .mobile-domain-cards dd {
   margin: 0;
-  color: var(--mobile-muted);
-  font-family: var(--font-data);
-  font-size: 0.49rem;
-  line-height: 1.45;
+  font-size: var(--text-xs);
+}
+
+.mobile-domain-cards dt {
+  color: var(--color-muted);
 }
 
 .mobile-domain-cards dd {
-  color: #b7cac6;
+  color: var(--color-ink-2);
   text-align: right;
 }
 
-.mobile-message-footer small {
-  color: var(--mobile-muted);
-  font-size: 0.51rem;
-  line-height: 1.5;
-}
-
 .mobile-message-footer {
+  min-height: var(--control-height);
   display: flex;
-  gap: 8px;
+  gap: var(--space-sm);
   align-items: center;
   justify-content: space-between;
-  margin-top: 2px;
+}
+
+.mobile-message-footer small {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .assistant-thinking {
   display: flex;
-  gap: 5px;
   align-items: center;
-  color: var(--mobile-muted);
-  font-size: 0.55rem;
+  gap: var(--space-xs);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
 
 .assistant-thinking i {
-  width: 4px;
-  height: 4px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--mobile-mint);
-  animation: thinking-dot 1s ease-in-out infinite;
+  background: var(--color-accent);
+  animation: thinking-dot 1s var(--ease-in-out) infinite;
 }
 
 .assistant-thinking i:nth-child(2) {
-  animation-delay: 0.13s;
+  animation-delay: 0.14s;
 }
 
 .assistant-thinking i:nth-child(3) {
-  margin-right: 5px;
-  animation-delay: 0.26s;
+  animation-delay: 0.28s;
 }
 
 .confirmation-card {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 14px;
-  border: 1px solid rgb(231 160 106 / 28%);
-  border-radius: 17px;
-  background: rgb(85 53 34 / 18%);
+  gap: var(--space-xs);
+  padding: var(--space-md);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-card);
+  background: var(--warning-surface);
 }
 
-.confirmation-card > span {
-  color: var(--mobile-copper);
-  font-size: 0.51rem;
-  letter-spacing: 0.08em;
-}
-
-.confirmation-card > strong {
-  font-size: 0.79rem;
+.confirmation-card strong {
+  color: var(--color-ink);
+  font-size: var(--text-sm);
   font-weight: 500;
+}
+
+.confirmation-card p {
+  color: var(--color-ink-2);
+  font-size: var(--text-xs);
 }
 
 .confirmation-card > div {
   display: grid;
-  grid-template-columns: 1fr 1.4fr;
-  gap: 8px;
-  margin-top: 4px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
 }
 
 .confirmation-card button {
-  min-height: 42px;
-  border: 1px solid var(--mobile-line);
-  border-radius: 12px;
+  min-height: var(--hit-target);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--mobile-muted);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
 }
 
 .confirmation-card button:last-child {
-  border-color: rgb(231 160 106 / 32%);
-  color: var(--mobile-copper);
-  background: rgb(231 160 106 / 7%);
+  border-color: var(--color-accent);
+  background: transparent;
+  color: var(--color-accent);
+}
+
+.confirmation-card button:disabled {
+  border-color: var(--color-rule);
+  background: var(--color-paper-2);
+  color: var(--color-muted);
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .mobile-assistant-input {
-  position: sticky;
-  bottom: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-top: 10px;
-  background: linear-gradient(180deg, transparent, var(--mobile-bg) 18%);
+  gap: var(--space-xs);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-rule);
 }
 
 .mobile-assistant-input label {
-  color: var(--mobile-muted);
-  font-size: 0.51rem;
-  letter-spacing: 0.07em;
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
 }
 
 .mobile-assistant-input > div {
   display: grid;
-  grid-template-columns: 1fr auto auto;
-  gap: 8px;
-  padding: 5px;
-  border: 1px solid var(--mobile-line);
-  border-radius: 16px;
-  background: var(--mobile-surface);
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--space-xs);
+  align-items: center;
 }
 
 .mobile-assistant-input input {
   min-width: 0;
-  min-height: 42px;
-  padding: 0 11px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--mobile-ink);
-  font: inherit;
-  font-size: 0.8rem;
+  min-height: var(--hit-target);
+  padding-inline: var(--space-md);
+  border: 1px solid var(--color-muted);
+  border-radius: var(--radius-card);
+  outline: 2px solid transparent;
+  outline-offset: -3px;
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  font-size: var(--text-md);
 }
 
-.mobile-assistant-input input::placeholder {
-  color: #5f7774;
+.mobile-assistant-input input:hover:not(:disabled) {
+  background: var(--color-paper-3);
 }
 
-.mobile-assistant-input button {
-  min-width: 64px;
-  border: 0;
-  border-radius: 11px;
-  background: var(--mobile-mint);
-  color: #09211a;
-  font: inherit;
-  font-size: 0.72rem;
-  font-weight: 600;
+.mobile-assistant-input input:focus-visible {
+  outline-color: var(--color-focus);
 }
 
-.mobile-assistant-input button:disabled {
-  background: #243432;
-  color: #6f8884;
+.mobile-assistant-input input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
-.mobile-assistant-input small {
-  color: #5d7672;
-  font-size: 0.48rem;
+.mobile-assistant-input button[type="submit"] {
+  min-height: var(--hit-target);
+  padding-inline: var(--space-md);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.mobile-assistant-input button[type="submit"]:disabled {
+  border-color: var(--color-rule-2);
+  background: var(--color-paper-3);
+  color: var(--color-muted);
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.mobile-assistant-input > small {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
 }
 
 @keyframes thinking-dot {
-  0%,
-  100% {
-    opacity: 0.25;
-    transform: translateY(0);
-  }
   50% {
-    opacity: 1;
+    opacity: 0.25;
     transform: translateY(-2px);
   }
 }
 
-@keyframes assistant-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgb(142 224 193 / 0%);
-  }
-  50% {
-    box-shadow: 0 0 28px 3px rgb(142 224 193 / 14%);
+@media (prefers-reduced-motion: reduce) {
+  .assistant-thinking i {
+    animation: none;
   }
 }
 </style>

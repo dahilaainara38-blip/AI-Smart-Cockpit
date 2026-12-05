@@ -24,7 +24,7 @@ const trackLabel = computed(() => {
   if (!audio?.track) {
     return "尚未选择曲目";
   }
-  return audio.artist ? `${audio.track} · ${audio.artist}` : audio.track;
+  return audio.artist ? `${audio.track}，${audio.artist}` : audio.track;
 });
 
 async function applyVolume() {
@@ -61,7 +61,7 @@ async function nextArtist() {
   <div class="audio-control">
     <div class="audio-heading">
       <div>
-        <span>CABIN AUDIO</span>
+        <h3>座舱音频</h3>
         <strong>{{ state?.audio.muted ? "已静音" : `音量 ${volume}%` }}</strong>
       </div>
       <button
@@ -70,7 +70,7 @@ async function nextArtist() {
         :disabled="commandPending"
         @click="toggleMute"
       >
-        {{ state?.audio.muted ? "UNMUTE" : "MUTE" }}
+        {{ state?.audio.muted ? "取消静音" : "静音" }}
       </button>
     </div>
 
@@ -93,30 +93,30 @@ async function nextArtist() {
       应用音量
     </button>
 
-    <div class="audio-rule"></div>
-
     <div class="track-card">
-      <span>{{ state?.audio.playing ? "NOW PLAYING" : "MEDIA READY" }}</span>
+      <span>{{ state?.audio.playing ? "正在播放" : "媒体就绪" }}</span>
       <strong>{{ trackLabel }}</strong>
-      <p>音乐内容为赛事要求的 Mock 数据，不接入第三方音乐账号。</p>
+      <p>音乐内容使用比赛要求的模拟数据。</p>
     </div>
 
-    <button
-      class="playback-button"
-      type="button"
-      :disabled="commandPending"
-      @click="togglePlayback"
-    >
-      {{ state?.audio.playing ? "暂停播放" : "播放推荐音乐" }}
-    </button>
-    <button
-      class="playback-button"
-      type="button"
-      :disabled="assistantStore.pending"
-      @click="nextArtist"
-    >
-      {{ assistantStore.pending ? "正在切换" : "换一个歌手" }}
-    </button>
+    <div class="playback-actions">
+      <button
+        class="quiet-action"
+        type="button"
+        :disabled="commandPending"
+        @click="togglePlayback"
+      >
+        {{ state?.audio.playing ? "暂停播放" : "播放推荐音乐" }}
+      </button>
+      <button
+        class="quiet-action"
+        type="button"
+        :disabled="assistantStore.pending"
+        @click="nextArtist"
+      >
+        {{ assistantStore.pending ? "正在切换" : "换一个歌手" }}
+      </button>
+    </div>
   </div>
 </template>
 
@@ -125,106 +125,119 @@ async function nextArtist() {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 14px;
-  padding-top: 28px;
-}
-
-.audio-heading,
-.track-card span {
-  font-family: var(--font-data);
+  gap: var(--space-md);
+  padding-top: var(--space-lg);
 }
 
 .audio-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-sm);
 }
 
 .audio-heading > div {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-xs);
 }
 
-.audio-heading span,
-.track-card span {
-  color: var(--text-muted);
-  font-size: 0.56rem;
-  letter-spacing: 0.1em;
-}
-
-.audio-heading strong,
-.track-card strong {
-  font-size: 0.95rem;
+.audio-heading h3 {
+  font-family: var(--font-body);
+  font-size: var(--text-lg);
   font-weight: 500;
 }
 
-.audio-heading button {
-  min-width: 66px;
-  min-height: 30px;
-  border: 1px solid var(--line-bright);
-  border-radius: 999px;
+.audio-heading strong {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.audio-heading button,
+.quiet-action {
+  min-height: var(--hit-target);
+  padding-inline: var(--space-md);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--text-muted);
-  font-family: var(--font-data);
-  font-size: 0.56rem;
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.audio-heading button:hover:not(:disabled),
+.quiet-action:hover:not(:disabled) {
+  background: var(--color-paper-3);
 }
 
 .audio-heading button.active {
-  border-color: var(--copper);
-  color: var(--copper);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
 }
 
 .audio-range {
   width: 100%;
-  accent-color: var(--ice);
+  min-height: var(--hit-target);
+  accent-color: var(--color-accent);
 }
 
-.apply-volume,
-.playback-button {
-  min-height: 42px;
-  border: 1px solid var(--line-bright);
-  border-radius: 5px;
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 0.72rem;
+.apply-volume {
+  min-height: var(--hit-target);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  font-weight: 500;
+}
+
+.apply-volume:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-accent) 84%, var(--color-ink));
 }
 
 .apply-volume:disabled,
-.playback-button:disabled,
-.audio-heading button:disabled {
+.audio-heading button:disabled,
+.quiet-action:disabled {
+  border-color: var(--color-rule);
+  background: var(--color-paper-2);
+  color: var(--color-muted);
   cursor: not-allowed;
-  opacity: 0.42;
-}
-
-.audio-rule {
-  height: 1px;
-  background: var(--line);
+  opacity: 0.55;
 }
 
 .track-card {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 15px;
-  border: 1px solid var(--line);
-  border-radius: 5px 18px 18px;
-  background:
-    linear-gradient(135deg, rgb(181 155 232 / 7%), transparent 55%),
-    rgb(7 22 25 / 60%);
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+  padding: var(--space-lg);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-3);
+}
+
+.track-card span {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+.track-card strong {
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 400;
 }
 
 .track-card p {
-  margin: 4px 0 0;
-  color: var(--text-muted);
-  font-size: 0.66rem;
+  margin-top: var(--space-xs);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
   line-height: 1.55;
 }
 
-.playback-button {
-  border-color: rgb(181 155 232 / 35%);
-  color: #c7b6ea;
+.playback-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs);
+  margin-top: auto;
 }
 </style>

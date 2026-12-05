@@ -17,28 +17,24 @@ const batteryDash = computed(() => {
 <template>
   <section class="telemetry-panel" aria-label="车辆状态">
     <div class="panel-heading">
-      <span>VEHICLE TELEMETRY</span>
-      <span class="version">STATE / {{ stateVersion.toString().padStart(2, "0") }}</span>
+      <span>车辆状态</span>
+      <span class="version">
+        版本 {{ stateVersion.toString().padStart(2, "0") }}
+      </span>
     </div>
 
     <div class="vehicle-identity">
-      <div>
-        <p class="eyebrow">SIMULATED VEHICLE</p>
-        <h1>CAR-001</h1>
-      </div>
-      <span
-        class="connection-state"
-        :class="{ online: vehicle?.online }"
-      >
-        {{ vehicle?.online ? "ONLINE" : loading ? "SYNCING" : "OFFLINE" }}
+      <h1>CAR-001</h1>
+      <span class="connection-state" :class="{ online: vehicle?.online }">
+        {{ vehicle?.online ? "在线" : loading ? "同步中" : "离线" }}
       </span>
     </div>
 
     <div class="speed-readout">
       <span class="speed-number">00</span>
       <div class="speed-meta">
-        <span>KM/H</span>
-        <span>{{ vehicle?.parkingState ?? "UNKNOWN" }}</span>
+        <span>km/h</span>
+        <span>{{ vehicle?.parkingState === "PARKED" ? "驻车" : "非驻车" }}</span>
       </div>
     </div>
 
@@ -46,7 +42,7 @@ const batteryDash = computed(() => {
       class="vehicle-line"
       viewBox="0 0 420 150"
       role="img"
-      aria-label="车辆侧面轮廓"
+      aria-label="车辆侧面轮廓与当前状态"
     >
       <path
         d="M24 105C58 87 103 79 148 78L191 42C203 32 220 27 239 27H283C306 27 327 35 342 51L365 78C384 80 398 91 402 108H379C372 90 359 81 342 81H88C71 81 58 90 51 108H24C20 107 20 106 24 105Z"
@@ -61,8 +57,8 @@ const batteryDash = computed(() => {
 
     <div class="telemetry-grid">
       <div class="metric">
-        <span class="metric-label">BATTERY</span>
-        <strong>{{ vehicle?.batteryLevel ?? "--" }}<small>%</small></strong>
+        <span class="metric-label">电量</span>
+        <strong class="figure">{{ vehicle?.batteryLevel ?? "--" }}<small>%</small></strong>
         <div class="battery-track" aria-hidden="true">
           <svg viewBox="0 0 100 3" preserveAspectRatio="none">
             <line x1="0" y1="1.5" x2="100" y2="1.5" />
@@ -80,23 +76,23 @@ const batteryDash = computed(() => {
       </div>
 
       <div class="metric">
-        <span class="metric-label">RANGE</span>
-        <strong>356<small>km</small></strong>
+        <span class="metric-label">续航</span>
+        <strong class="figure">356<small>km</small></strong>
         <span class="metric-footnote">模拟续航</span>
       </div>
 
       <div class="metric">
-        <span class="metric-label">DOORS</span>
-        <strong>{{ vehicle?.doors.locked ? "LOCKED" : "OPEN" }}</strong>
+        <span class="metric-label">车门</span>
+        <strong>{{ vehicle?.doors.locked ? "已锁定" : "已解锁" }}</strong>
         <span class="metric-footnote">四门状态</span>
       </div>
 
       <div class="metric">
-        <span class="metric-label">SEAT AIR</span>
-        <strong>
-          {{ vehicle?.seat.ventilation ?? "--" }}<small>LV</small>
+        <span class="metric-label">座椅通风</span>
+        <strong class="figure">
+          {{ vehicle?.seat.ventilation ?? "--" }}<small>档</small>
         </strong>
-        <span class="metric-footnote">座椅通风</span>
+        <span class="metric-footnote">当前档位</span>
       </div>
     </div>
   </section>
@@ -107,190 +103,174 @@ const batteryDash = computed(() => {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: clamp(18px, 2.2vw, 32px);
-  border: 1px solid var(--line);
-  border-radius: 28px 8px 8px 28px;
-  background:
-    linear-gradient(160deg, rgb(255 255 255 / 4%), transparent 38%),
-    var(--panel);
-  overflow: hidden;
+  padding: var(--space-lg);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-2);
+  overflow: clip;
 }
 
 .panel-heading,
 .vehicle-identity,
 .metric-footnote {
-  font-family: var(--font-data);
+  font-family: var(--font-body);
 }
 
 .panel-heading {
   display: flex;
   justify-content: space-between;
-  color: var(--text-muted);
-  font-size: 0.68rem;
-  letter-spacing: 0.13em;
+  gap: var(--space-sm);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .version {
-  color: var(--ice);
+  color: var(--color-ink-2);
+  font-family: var(--font-outlier);
+  font-variant-numeric: tabular-nums;
 }
 
 .vehicle-identity {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 16px;
-  margin-top: clamp(26px, 5vh, 58px);
-}
-
-.eyebrow {
-  margin: 0 0 8px;
-  color: var(--copper);
-  font-size: 0.65rem;
-  letter-spacing: 0.17em;
+  gap: var(--space-md);
+  margin-top: var(--space-xl);
 }
 
 h1 {
-  margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(2.4rem, 4.2vw, 4.8rem);
-  font-stretch: condensed;
-  font-weight: 600;
-  letter-spacing: -0.05em;
-  line-height: 0.9;
+  font-size: clamp(2.75rem, 4vw, 4.25rem);
+  font-weight: 400;
+  letter-spacing: var(--tracking-display);
+  line-height: 0.92;
 }
 
 .connection-state {
   display: inline-flex;
+  min-height: var(--control-height);
   align-items: center;
-  gap: 7px;
-  margin-top: 4px;
-  color: var(--text-muted);
-  font-size: 0.64rem;
-  letter-spacing: 0.12em;
-}
-
-.connection-state::before {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  content: "";
+  padding-inline: var(--space-sm);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-pill);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
 }
 
 .connection-state.online {
-  color: var(--mint);
+  color: var(--color-live);
 }
 
 .speed-readout {
   display: flex;
   align-items: flex-end;
-  gap: 12px;
+  gap: var(--space-sm);
   margin-top: auto;
 }
 
 .speed-number {
   font-family: var(--font-display);
-  font-size: clamp(4rem, 7vw, 8rem);
-  font-weight: 300;
-  letter-spacing: -0.09em;
-  line-height: 0.75;
+  font-size: clamp(4rem, 6vw, 6.5rem);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 0.78;
 }
 
 .speed-meta {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-bottom: 5px;
-  color: var(--text-muted);
-  font-family: var(--font-data);
-  font-size: 0.64rem;
-  letter-spacing: 0.1em;
+  gap: var(--space-xs);
+  padding-bottom: var(--space-2xs);
+  color: var(--color-muted);
+  font-family: var(--font-outlier);
+  font-size: var(--text-xs);
 }
 
 .vehicle-line {
   width: 100%;
-  margin: -4px 0 -2px;
-  fill: rgb(151 209 202 / 5%);
-  stroke: var(--ice);
+  margin: var(--space-xs) 0 0;
+  fill: color-mix(in oklab, var(--color-accent) 4%, transparent);
+  stroke: var(--color-accent);
   stroke-width: 1.2;
   stroke-linecap: round;
-  filter: drop-shadow(0 0 12px rgb(112 193 188 / 15%));
 }
 
 .door-line {
   fill: none;
-  opacity: 0.45;
+  opacity: 0.5;
 }
 
 .telemetry-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 14px 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md) var(--space-lg);
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-rule);
 }
 
 .metric {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--space-2xs);
   min-width: 0;
 }
 
 .metric-label {
-  color: var(--text-muted);
-  font-family: var(--font-data);
-  font-size: 0.6rem;
-  letter-spacing: 0.1em;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .metric strong {
-  font-family: var(--font-display);
-  font-size: clamp(1.05rem, 1.4vw, 1.5rem);
+  font-size: var(--text-lg);
   font-weight: 500;
 }
 
+.metric .figure {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 400;
+}
+
 .metric small {
-  margin-left: 2px;
-  color: var(--text-muted);
-  font-size: 0.55em;
+  margin-left: var(--space-2xs);
+  color: var(--color-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
 }
 
 .metric-footnote {
-  color: var(--text-muted);
-  font-size: 0.6rem;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .battery-track {
   width: 100%;
-  margin-top: 3px;
+  margin-top: var(--space-2xs);
 }
 
 .battery-track svg {
   width: 100%;
-  height: 8px;
+  height: var(--space-xs);
   overflow: visible;
 }
 
 .battery-track line {
-  stroke: rgb(255 255 255 / 10%);
+  stroke: var(--color-rule-2);
   stroke-width: 1.5;
 }
 
 .battery-track .charge {
-  stroke: var(--mint);
+  stroke: var(--color-live);
   stroke-width: 2;
   stroke-linecap: round;
 }
 
 @media (max-width: 900px) {
-  .telemetry-panel {
-    border-radius: 24px;
-  }
-
   .vehicle-identity,
   .speed-readout {
-    margin-top: 24px;
+    margin-top: var(--space-lg);
   }
 }
 </style>

@@ -44,22 +44,31 @@ function toggleSpeech() {
 <style scoped lang="scss">
 .speak-button {
   display: inline-flex;
-  gap: 5px;
+  gap: var(--space-xs);
   align-items: center;
-  padding: 3px 7px;
-  border: 1px solid var(--line, rgb(179 223 217 / 11%));
-  border-radius: 999px;
+  min-height: var(--control-height);
+  padding-inline: var(--space-sm);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--mobile-muted, var(--text-muted));
+  color: var(--color-muted);
   font: inherit;
-  font-family: var(--font-data);
-  font-size: 0.5rem;
-  cursor: pointer;
+  font-size: var(--text-xs);
+  white-space: nowrap;
 }
 
 .speak-button.speaking {
-  border-color: var(--copper);
-  color: var(--copper);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.speak-button:hover {
+  background: var(--color-paper-3);
+}
+
+.speak-button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .speak-button svg {

@@ -13,6 +13,7 @@ target/
 ### Frontend ###
 frontend/node_modules/
 frontend/dist/
+.hallmark/
 artifacts/eval/
 artifacts/test-audit/
 __pycache__/

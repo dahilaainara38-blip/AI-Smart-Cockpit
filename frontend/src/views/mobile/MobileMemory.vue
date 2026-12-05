@@ -144,17 +144,13 @@ function readError(errorValue: unknown): string {
   <div class="mobile-memory">
     <header class="memory-heading">
       <div>
-        <span>MEMORY CONTROL</span>
         <h1>AI 记忆</h1>
+        <p>只保存明确、可验证的长期偏好。</p>
       </div>
       <button type="button" :disabled="loading" @click="load">
         {{ loading ? "同步中" : "刷新" }}
       </button>
     </header>
-
-    <p class="memory-intro">
-      只保存明确、可验证的长期偏好。临时车控不会成为长期记忆。
-    </p>
 
     <section class="memory-settings">
       <div>
@@ -181,8 +177,8 @@ function readError(errorValue: unknown): string {
 
     <section v-if="pending.length" class="memory-section">
       <div class="section-heading">
-        <span>WAITING FOR YOU</span>
-        <strong>待确认记忆</strong>
+        <h2>待确认记忆</h2>
+        <span>{{ pending.length }} 项</span>
       </div>
       <article
         v-for="candidate in pending"
@@ -191,7 +187,7 @@ function readError(errorValue: unknown): string {
       >
         <small>{{ LABELS[candidate.memoryKey] }}</small>
         <strong>{{ candidate.displayValue }}</strong>
-        <p>来源：推断偏好 · 置信度 {{ Math.round(candidate.confidence * 100) }}%</p>
+        <p>来源：推断偏好，置信度 {{ Math.round(candidate.confidence * 100) }}%</p>
         <div>
           <button type="button" @click="rejectCandidate(candidate.id)">
             拒绝
@@ -205,8 +201,8 @@ function readError(errorValue: unknown): string {
 
     <section class="memory-section">
       <div class="section-heading">
-        <span>ACTIVE MEMORIES</span>
-        <strong>正在使用</strong>
+        <h2>正在使用</h2>
+        <span>{{ memories.length }} 项</span>
       </div>
       <p v-if="!memories.length" class="empty-memory">
         还没有长期偏好。可以说“以后默认24度”或“我喜欢简洁回答”。
@@ -221,7 +217,7 @@ function readError(errorValue: unknown): string {
             <small>{{ LABELS[memory.memoryKey] }}</small>
             <strong>{{ memory.displayValue }}</strong>
           </div>
-          <b>{{ memory.source }}</b>
+          <b>{{ memory.source === "EXPLICIT" ? "明确保存" : "推断保存" }}</b>
         </div>
 
         <div v-if="editingId === memory.id" class="memory-editor">
@@ -232,7 +228,7 @@ function readError(errorValue: unknown): string {
             max="30"
             step="1"
           />
-          <span>{{ editNumber }}</span>
+          <span class="figure">{{ editNumber }}</span>
           <button type="button" @click="saveEdit(memory)">保存</button>
         </div>
 
@@ -262,8 +258,8 @@ function readError(errorValue: unknown): string {
 .mobile-memory {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 10px 20px 28px;
+  gap: var(--space-lg);
+  padding: var(--space-sm) var(--space-md) var(--space-xl);
 }
 
 .memory-heading,
@@ -275,201 +271,197 @@ function readError(errorValue: unknown): string {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-}
-
-.memory-heading span,
-.memory-settings span,
-.section-heading span,
-.memory-card small,
-.memory-card b,
-.candidate-card small,
-.candidate-card p,
-.memory-intro,
-.memory-error {
-  font-family: var(--font-data);
-}
-
-.memory-heading span,
-.section-heading span {
-  color: var(--mobile-muted);
-  font-size: 0.53rem;
-  letter-spacing: 0.1em;
+  gap: var(--space-sm);
 }
 
 .memory-heading h1 {
-  margin: 6px 0 0;
   font-family: var(--font-display);
-  font-size: clamp(2.45rem, 12vw, 4rem);
+  font-size: var(--text-display-s);
   font-weight: 400;
-  letter-spacing: -0.06em;
+  line-height: 1;
+}
+
+.memory-heading p {
+  margin-top: var(--space-xs);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
 }
 
 .memory-heading button,
 .memory-actions button,
 .candidate-card button,
 .memory-editor button {
-  min-height: 36px;
-  padding: 0 13px;
-  border: 1px solid var(--mobile-line);
-  border-radius: 12px;
+  min-height: var(--hit-target);
+  padding-inline: var(--space-md);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--mobile-muted);
-  font: inherit;
-  font-size: 0.65rem;
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
 }
 
-.memory-intro {
-  margin: 0;
-  color: var(--mobile-muted);
-  font-size: 0.61rem;
-  line-height: 1.7;
+.memory-heading button:hover:not(:disabled),
+.memory-actions button:hover,
+.candidate-card button:hover,
+.memory-editor button:hover {
+  background: var(--color-paper-3);
+  color: var(--color-ink);
+}
+
+.memory-heading button:disabled {
+  border-color: var(--color-rule);
+  background: var(--color-paper-2);
+  color: var(--color-muted);
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .memory-settings {
-  padding: 15px;
-  border: 1px solid var(--mobile-line);
-  border-radius: 18px;
-  background: var(--mobile-surface);
+  padding: var(--space-md);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-2);
 }
 
 .memory-settings > div {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-xs);
 }
 
 .memory-settings > div span {
-  color: var(--mobile-muted);
-  font-size: 0.51rem;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .memory-settings label {
   display: flex;
+  min-width: var(--hit-target);
+  min-height: var(--hit-target);
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-xs);
   align-items: center;
-}
-
-.memory-settings label span {
-  color: var(--mobile-muted);
-  font-size: 0.5rem;
+  justify-content: center;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .memory-settings input {
-  width: 38px;
-  accent-color: var(--mobile-mint);
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-accent);
 }
 
 .memory-section {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: var(--space-sm);
 }
 
-.section-heading strong {
-  display: block;
-  margin-top: 4px;
-  font-size: 0.86rem;
+.section-heading h2 {
+  font-family: var(--font-body);
+  font-size: var(--text-lg);
   font-weight: 500;
+}
+
+.section-heading span {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .memory-card,
 .candidate-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 15px;
-  border: 1px solid var(--mobile-line);
-  border-radius: 18px;
-  background: var(--mobile-surface);
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-2);
 }
 
 .memory-card-heading > div {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--space-xs);
 }
 
 .memory-card small,
 .candidate-card small {
-  color: var(--mobile-muted);
-  font-size: 0.52rem;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .memory-card strong,
 .candidate-card strong {
-  font-size: 0.9rem;
+  font-size: var(--text-md);
   font-weight: 500;
 }
 
 .memory-card b {
-  color: var(--mobile-mint);
-  font-size: 0.48rem;
-  font-weight: 500;
+  color: var(--color-live);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  white-space: nowrap;
 }
 
 .candidate-card {
-  border-color: rgb(231 160 106 / 28%);
-  background: rgb(85 53 34 / 18%);
+  background: var(--warning-surface);
 }
 
 .candidate-card p {
-  margin: 0;
-  color: var(--mobile-muted);
-  font-size: 0.54rem;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .candidate-card > div {
   display: grid;
-  grid-template-columns: 1fr 1.4fr;
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs);
 }
 
-.candidate-card button:last-child {
-  border-color: rgb(142 224 193 / 28%);
-  color: var(--mobile-mint);
+.candidate-card > div button:last-child,
+.memory-actions button:not(.danger) {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
 }
 
-.memory-actions {
-  justify-content: flex-end;
-  padding-top: 9px;
-  border-top: 1px solid var(--mobile-line);
-}
-
-.memory-actions .danger {
-  color: var(--mobile-danger);
+.memory-actions button.danger {
+  border-color: var(--color-error);
+  color: var(--color-error);
 }
 
 .memory-editor {
-  padding: 9px 0;
+  align-items: stretch;
 }
 
 .memory-editor input {
+  min-width: 0;
   flex: 1;
-  accent-color: var(--mobile-copper);
+  min-height: var(--hit-target);
+  accent-color: var(--color-accent);
 }
 
 .memory-editor span {
-  color: var(--mobile-copper);
-  font-family: var(--font-data);
-  font-size: 0.7rem;
+  min-width: 2ch;
+  align-self: center;
+  color: var(--color-ink);
+  font-family: var(--font-outlier);
+  font-size: var(--text-sm);
 }
 
-.empty-memory {
-  margin: 0;
-  padding: 22px 16px;
-  border: 1px dashed var(--mobile-line);
-  border-radius: 16px;
-  color: var(--mobile-muted);
-  font-size: 0.65rem;
-  line-height: 1.7;
-  text-align: center;
+.empty-memory,
+.memory-error {
+  padding: var(--space-md);
+  border-radius: var(--radius-card);
+  color: var(--color-muted);
+  background: var(--color-paper-2);
+  font-size: var(--text-sm);
+  line-height: 1.6;
 }
 
 .memory-error {
-  margin: 0;
-  color: var(--mobile-danger);
-  font-size: 0.61rem;
+  color: var(--color-error);
 }
 </style>

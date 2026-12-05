@@ -9,26 +9,26 @@ const { lastCommand, realtimeConnected, stateVersion } = storeToRefs(store);
 const commandReference = computed(() =>
   lastCommand.value
     ? lastCommand.value.commandId.slice(-8).toUpperCase()
-    : "NO COMMAND",
+    : "暂无",
 );
 </script>
 
 <template>
   <footer class="system-bar">
     <div class="system-cluster">
-      <span class="system-mark">AUTO</span>
+      <span class="system-mark">自动</span>
       <span>驻车 P</span>
       <span>状态版本 {{ stateVersion.toString().padStart(2, "0") }}</span>
     </div>
     <div class="command-reference">
-      <span>LAST COMMAND</span>
+      <span>最近指令</span>
       <strong>{{ commandReference }}</strong>
     </div>
     <div class="system-cluster right">
       <span :class="{ 'realtime-online': realtimeConnected }">
-        {{ realtimeConnected ? "REALTIME / CONNECTED" : "REALTIME / RECONNECTING" }}
+        {{ realtimeConnected ? "实时连接" : "正在重连" }}
       </span>
-      <span class="microphone">MIC READY</span>
+      <span class="microphone">语音可用</span>
     </div>
   </footer>
 </template>
@@ -39,16 +39,14 @@ const commandReference = computed(() =>
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   min-height: 54px;
-  padding: 0 clamp(18px, 2.2vw, 32px);
+  padding-inline: var(--space-lg);
   color: var(--text-muted);
-  font-family: var(--font-data);
-  font-size: 0.61rem;
-  letter-spacing: 0.1em;
+  font-size: var(--text-xs);
 }
 
 .system-cluster {
   display: flex;
-  gap: clamp(13px, 2vw, 28px);
+  gap: var(--space-lg);
   align-items: center;
 }
 
@@ -70,21 +68,22 @@ const commandReference = computed(() =>
 
 .command-reference {
   display: flex;
-  gap: 9px;
+  gap: var(--space-xs);
   align-items: center;
 }
 
 .command-reference strong {
   color: var(--text-secondary);
-  font-size: 0.63rem;
-  font-weight: 500;
+  font-family: var(--font-data);
+  font-size: var(--text-xs);
+  font-weight: 400;
 }
 
 @media (max-width: 900px) {
   .system-bar {
     grid-template-columns: 1fr 1fr;
-    row-gap: 10px;
-    padding: 14px 20px;
+    row-gap: var(--space-sm);
+    padding: var(--space-md);
   }
 
   .command-reference {

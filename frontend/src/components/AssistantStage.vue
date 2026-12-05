@@ -76,18 +76,46 @@ function acceptVoicePartial(transcript: string) {
 function markTypedInput() {
   inputWasVoice.value = false;
 }
+
+function interpreterLabel(source: string) {
+  return (
+    {
+      RULE_BASED: "规则解析",
+      LLM: "模型解析",
+      DEEPSEEK: "DeepSeek",
+      DEEPSEEK_TOOL_CALL: "DeepSeek 工具调用",
+      DEEPSEEK_DYNAMIC: "DeepSeek 动态规划",
+      DEEPSEEK_TOOL_CONFIRMATION: "等待确认",
+      CONFIRMATION: "确认执行",
+      DOMAIN_WORKFLOW: "跨域工作流",
+      MEMORY_SERVICE: "记忆服务",
+    }[source] ?? source
+  );
+}
+
+function cardTypeLabel(type: string) {
+  return (
+    {
+      WEATHER: "天气",
+      MUSIC: "音乐",
+      RESTAURANTS: "附近餐厅",
+    }[type] ?? type
+  );
+}
 </script>
 
 <template>
   <section class="assistant-stage" aria-label="AI 助手区域">
-    <div class="stage-grid" aria-hidden="true"></div>
-    <div class="stage-copy" :class="{ compact: messages.length > 0 }">
-      <p class="stage-kicker">CABIN INTELLIGENCE / PHASE 01</p>
-      <h2>{{ messages.length > 0 ? "文字助手" : "座舱已就绪" }}</h2>
-      <p v-if="messages.length === 0" class="stage-description">
-        车辆设备与 DeepSeek 已连接。可输入多设备指令，也可使用右侧面板手动控制。
-      </p>
+    <div class="stage-heading">
+      <h2>{{ messages.length > 0 ? "座舱助手" : "座舱已就绪" }}</h2>
+      <span class="stage-status" role="status">
+        {{ pending ? "正在处理" : "等待指令" }}
+      </span>
     </div>
+
+    <p v-if="messages.length === 0" class="stage-description">
+      直接说出要调整的内容。需要确认的车辆操作会先停下来询问你。
+    </p>
 
     <div
       v-if="messages.length > 0"
@@ -102,7 +130,7 @@ function markTypedInput() {
         :class="message.role"
       >
         <span class="message-role">
-          {{ message.role === "user" ? "YOU" : "ASSISTANT" }}
+          {{ message.role === "user" ? "你" : "助手" }}
         </span>
         <p>{{ message.text }}</p>
         <div v-if="message.cards?.length" class="domain-cards">
@@ -113,7 +141,7 @@ function markTypedInput() {
             :class="`domain-${card.type.toLowerCase()}`"
           >
             <header>
-              <span>{{ card.type }}</span>
+              <span>{{ cardTypeLabel(card.type) }}</span>
               <b>{{ card.status }}</b>
             </header>
             <strong>{{ card.title }}</strong>
@@ -128,10 +156,11 @@ function markTypedInput() {
         </div>
         <div class="message-footer">
           <span v-if="message.toolName" class="tool-call">
-            {{ message.interpreter }} ·
-            {{ message.commandCount && message.commandCount > 1
-              ? `WORKFLOW / ${message.commandCount} COMMANDS`
-              : `TOOL / ${message.toolName}` }}
+            {{
+              message.commandCount && message.commandCount > 1
+                ? `工作流执行 ${message.commandCount} 项车辆操作`
+                : `通过 ${interpreterLabel(message.interpreter ?? "RULE_BASED")} 完成`
+            }}
           </span>
           <VoiceSpeakButton
             v-if="message.role === 'assistant'"
@@ -145,30 +174,13 @@ function markTypedInput() {
       </div>
     </div>
 
-    <div v-else class="assistant-presence" aria-hidden="true">
-      <div class="presence-ring ring-one"></div>
-      <div class="presence-ring ring-two"></div>
-      <div class="presence-core">
-        <span>AI</span>
-      </div>
-      <div class="waveform">
-        <i
-          v-for="bar in 13"
-          :key="bar"
-          :style="{
-            height: `${4 + (bar % 5) * 3}px`,
-            opacity: 0.18 + (bar % 4) * 0.07,
-          }"
-        ></i>
-      </div>
-    </div>
-
     <div
       v-if="sessionState === 'AWAITING_CONFIRMATION'"
       class="pending-cue"
+      role="status"
     >
-      <span>WAITING FOR YOU</span>
-      <strong>回复“可以”执行，或回复“不用”取消</strong>
+      <strong>这一步会改变车辆状态</strong>
+      <span>回复“可以”执行，或回复“不用”取消</span>
     </div>
 
     <form class="assistant-input" @submit.prevent="submitMessage">
@@ -194,28 +206,18 @@ function markTypedInput() {
       </div>
       <span class="interpreter-note">
         {{ messages.length === 0
-          ? "DEEPSEEK READY / 发送后显示实际解释来源"
-          : interpreter === "DEEPSEEK_TOOL_CALL"
-            ? "DEEPSEEK TOOL CALL / 已通过只读工具读取真实车辆状态"
+          ? "输入或语音都可以开始。发送后会显示实际解释来源。"
           : interpreter === "DEEPSEEK_TOOL_CONFIRMATION"
-            ? "DEEPSEEK TOOL CONFIRMATION / 写工具已暂停，等待您的许可"
-          : interpreter === "DEEPSEEK_DYNAMIC"
-            ? "DEEPSEEK DYNAMIC / 动态规划完成，未调用只读工具"
-          : interpreter === "DEEPSEEK"
-          ? "DEEPSEEK / 模型只负责意图解析，车辆权限与执行仍由后端校验"
-          : interpreter === "CONFIRMATION"
-            ? "CONFIRMATION / 使用上一轮待确认动作，未再次调用模型"
-            : interpreter === "DOMAIN_WORKFLOW"
-              ? "DOMAIN WORKFLOW / Java 已先查询业务域并完成条件分支"
-            : interpreter === "MEMORY_SERVICE"
-              ? "MEMORY SERVICE / 已读取或更新受控长期偏好"
-            : "RULE_BASED / 当前为受控规则解释器" }}
+            ? "模型已准备车辆操作，等待你的确认。"
+            : interpreter === "DEEPSEEK_TOOL_CALL"
+              ? "本轮通过只读工具读取了真实车辆状态。"
+              : `本轮由${interpreterLabel(interpreter)}处理。` }}
       </span>
     </form>
 
     <div class="stage-footer">
-      <span>ASSISTANT CHANNEL / {{ pending ? "WORKING" : "READY" }}</span>
-      <span class="clock">{{ time }}</span>
+      <span>{{ pending ? "助手处理中" : "语音与文字助手可用" }}</span>
+      <time class="clock">{{ time }}</time>
     </div>
   </section>
 </template>
@@ -226,331 +228,198 @@ function markTypedInput() {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: clamp(24px, 3vw, 44px);
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  background:
-    radial-gradient(circle at 50% 55%, rgb(91 167 163 / 12%), transparent 34%),
-    linear-gradient(180deg, rgb(255 255 255 / 2%), transparent 65%);
-  overflow: hidden;
+  gap: var(--space-md);
+  padding: var(--space-lg);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-2);
+  overflow: clip;
 }
 
-.stage-grid {
-  position: absolute;
-  inset: 0;
-  opacity: 0.23;
-  background-image:
-    linear-gradient(rgb(148 205 199 / 9%) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(148 205 199 / 9%) 1px, transparent 1px);
-  background-size: 54px 54px;
-  mask-image: linear-gradient(to bottom, transparent, #000 25%, transparent 90%);
-}
-
-.stage-copy,
-.stage-footer,
-.assistant-presence,
-.conversation,
-.assistant-input {
-  position: relative;
-  z-index: 1;
-}
-
-.pending-cue {
-  position: relative;
-  z-index: 1;
+.stage-heading {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-  padding: 10px 12px;
-  border: 1px solid rgb(222 149 93 / 26%);
-  border-radius: 4px;
-  background: rgb(110 65 38 / 18%);
-}
-
-.pending-cue span,
-.pending-cue strong {
-  font-family: var(--font-data);
-  font-size: 0.58rem;
-  letter-spacing: 0.08em;
-}
-
-.pending-cue span {
-  color: var(--copper);
-}
-
-.pending-cue strong {
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
-.stage-kicker,
-.stage-footer {
-  color: var(--text-muted);
-  font-family: var(--font-data);
-  font-size: 0.63rem;
-  letter-spacing: 0.13em;
-}
-
-.stage-kicker {
-  margin: 0 0 16px;
+  align-items: flex-start;
+  gap: var(--space-md);
 }
 
 h2 {
-  margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(2.5rem, 4.7vw, 5.5rem);
+  font-size: clamp(2.5rem, 4vw, 4.5rem);
   font-weight: 400;
-  letter-spacing: -0.06em;
   line-height: 0.98;
+  text-wrap: balance;
+}
+
+.stage-status {
+  min-height: var(--control-height);
+  display: inline-flex;
+  align-items: center;
+  padding-inline: var(--space-sm);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-pill);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
 }
 
 .stage-description {
-  max-width: 34ch;
-  margin: 18px 0 0;
-  color: var(--text-secondary);
-  font-size: clamp(0.77rem, 1vw, 0.95rem);
-  line-height: 1.8;
-}
-
-.stage-copy.compact h2 {
-  font-size: clamp(2rem, 3.2vw, 3.6rem);
-}
-
-.assistant-presence {
-  align-self: center;
-  display: grid;
-  place-items: center;
-  width: clamp(150px, 18vw, 240px);
-  aspect-ratio: 1;
-}
-
-.presence-ring {
-  position: absolute;
-  border-radius: 50%;
-}
-
-.ring-one {
-  inset: 0;
-  border: 1px solid rgb(117 197 190 / 24%);
-  background:
-    radial-gradient(circle, transparent 57%, rgb(111 194 187 / 8%) 58%, transparent 60%),
-    conic-gradient(from 40deg, transparent, rgb(110 194 186 / 28%), transparent 40%);
-  animation: drift 18s linear infinite;
-}
-
-.ring-two {
-  inset: 13%;
-  border: 1px dashed rgb(222 157 103 / 32%);
-  animation: drift 24s linear infinite reverse;
-}
-
-.presence-core {
-  display: grid;
-  place-items: center;
-  width: 44%;
-  aspect-ratio: 1;
-  border: 1px solid rgb(146 211 204 / 22%);
-  border-radius: 50%;
-  background: rgb(8 28 31 / 72%);
-  box-shadow: 0 0 44px rgb(100 182 176 / 11%);
-}
-
-.presence-core span {
-  color: var(--ice);
-  font-family: var(--font-display);
-  font-size: clamp(1.4rem, 2.1vw, 2.5rem);
-  letter-spacing: 0.02em;
-}
-
-.waveform {
-  position: absolute;
-  bottom: -13px;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  height: 26px;
-}
-
-.waveform i {
-  width: 2px;
-  border-radius: 2px;
-  background: var(--ice);
-}
-
-.stage-footer {
-  display: flex;
-  justify-content: space-between;
-}
-
-.conversation {
-  min-height: 0;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 12px;
-  margin: 16px 0;
-  padding-right: 8px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-bright) transparent;
-}
-
-.message {
-  max-width: 82%;
-  padding: 13px 15px;
-  border: 1px solid var(--line);
-  border-radius: 4px 16px 16px;
-  background: rgb(5 20 23 / 68%);
-}
-
-.message.user {
-  align-self: flex-end;
-  border-color: rgb(222 149 93 / 24%);
-  border-radius: 16px 4px 16px 16px;
-  background: rgb(97 59 36 / 24%);
-}
-
-.message-role,
-.tool-call,
-.interpreter-note {
-  color: var(--text-muted);
-  font-family: var(--font-data);
-  font-size: 0.58rem;
-  letter-spacing: 0.1em;
-}
-
-.message p {
-  margin: 7px 0 0;
-  color: var(--text-secondary);
-  font-size: 0.82rem;
+  max-width: 42ch;
+  color: var(--color-ink-2);
+  font-size: var(--text-md);
   line-height: 1.65;
 }
 
-.message:has(.domain-cards) {
-  width: 100%;
-  max-width: 100%;
+.conversation {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin-inline-end: calc(var(--space-xs) * -1);
+  padding-inline-end: var(--space-xs);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-rule-2) transparent;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding-block: var(--space-md);
+  border-top: 1px solid var(--color-rule);
+}
+
+.message:first-child {
+  border-top: 0;
+}
+
+.message.user {
+  padding-inline-start: var(--space-lg);
+}
+
+.message-role {
+  color: var(--color-accent);
+  font-size: var(--text-xs);
+}
+
+.message.user .message-role {
+  color: var(--color-accent-2);
+}
+
+.message p {
+  color: var(--color-ink-2);
+  font-size: var(--text-md);
+  line-height: 1.65;
 }
 
 .domain-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(142px, 1fr));
-  gap: 8px;
-  margin-top: 11px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
 }
 
 .domain-card {
   min-width: 0;
-  padding: 11px;
-  border: 1px solid rgb(131 199 193 / 18%);
-  border-radius: 3px 12px 12px;
-  background:
-    linear-gradient(145deg, rgb(131 199 193 / 5%), transparent 60%),
-    rgb(4 18 20 / 72%);
+  padding: var(--space-md);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-3);
 }
 
 .domain-card header {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
-  color: var(--text-muted);
-  font-family: var(--font-data);
-  font-size: 0.48rem;
-  letter-spacing: 0.08em;
+  gap: var(--space-sm);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .domain-card header b {
-  color: var(--ice);
+  color: var(--color-live);
   font-weight: 500;
 }
 
 .domain-card > strong {
   display: block;
-  margin-top: 9px;
-  color: var(--text-primary);
-  font-size: 0.78rem;
+  margin-top: var(--space-xs);
+  color: var(--color-ink);
+  font-size: var(--text-md);
   font-weight: 500;
 }
 
 .domain-card > p {
-  margin: 5px 0 0;
-  color: var(--text-muted);
-  font-size: 0.65rem;
-  line-height: 1.5;
+  margin-top: var(--space-xs);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.55;
 }
 
 .domain-card dl {
   display: grid;
-  gap: 5px;
-  margin: 10px 0 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0 0;
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--color-rule);
 }
 
 .domain-card dl div {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-sm);
 }
 
 .domain-card dt,
 .domain-card dd {
   margin: 0;
-  font-family: var(--font-data);
-  font-size: 0.51rem;
-  line-height: 1.4;
+  font-size: var(--text-xs);
+  line-height: 1.45;
 }
 
 .domain-card dt {
-  color: var(--text-muted);
+  color: var(--color-muted);
 }
 
 .domain-card dd {
-  color: var(--text-secondary);
+  color: var(--color-ink-2);
   text-align: right;
 }
 
-.domain-weather header b {
-  color: var(--copper);
-}
-
+.domain-weather header b,
 .domain-music header b {
-  color: #b7a0e8;
-}
-
-.domain-restaurants header b {
-  color: var(--mint);
+  color: var(--color-accent);
 }
 
 .tool-call {
-  color: var(--ice);
+  color: var(--color-muted);
 }
 
 .message-footer {
   display: flex;
-  gap: 9px;
+  gap: var(--space-sm);
   align-items: center;
   justify-content: space-between;
-  margin-top: 9px;
+  min-height: var(--control-height);
+}
+
+.message-footer > span {
+  font-size: var(--text-xs);
 }
 
 .thinking {
   display: flex;
   align-items: center;
-  gap: 5px;
-  color: var(--text-muted);
-  font-family: var(--font-data);
-  font-size: 0.61rem;
-  letter-spacing: 0.08em;
+  gap: var(--space-xs);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
 
 .thinking i {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--ice);
-  animation: blink 1.1s ease-in-out infinite;
+  background: var(--color-accent);
+  animation: blink 1.1s var(--ease-in-out) infinite;
 }
 
 .thinking i:nth-child(2) {
@@ -562,81 +431,130 @@ h2 {
 }
 
 .thinking span {
-  margin-left: 6px;
+  margin-left: var(--space-xs);
+}
+
+.pending-cue {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-card);
+  background: var(--warning-surface);
+}
+
+.pending-cue strong,
+.pending-cue span {
+  font-size: var(--text-sm);
+}
+
+.pending-cue strong {
+  color: var(--color-ink);
+  font-weight: 500;
+}
+
+.pending-cue span {
+  color: var(--color-ink-2);
 }
 
 .assistant-input {
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-rule);
 }
 
 .assistant-input label {
-  display: block;
-  margin-bottom: 9px;
-  color: var(--text-muted);
-  font-family: var(--font-data);
-  font-size: 0.6rem;
-  letter-spacing: 0.09em;
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
 }
 
 .input-line {
   display: grid;
-  grid-template-columns: 1fr auto auto;
-  gap: 8px;
-  border-bottom: 1px solid var(--line-bright);
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--space-xs);
+  align-items: center;
 }
 
 .input-line input {
   min-width: 0;
-  padding: 11px 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 0.9rem;
+  min-height: var(--hit-target);
+  padding-inline: var(--space-md);
+  border: 1px solid var(--color-muted);
+  border-radius: var(--radius-card);
+  outline: 2px solid transparent;
+  outline-offset: -3px;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-size: var(--text-md);
 }
 
-.input-line input::placeholder {
-  color: #58716e;
+.input-line input:hover:not(:disabled) {
+  background: var(--color-paper-3);
+}
+
+.input-line input:focus-visible {
+  outline-color: var(--color-focus);
+}
+
+.input-line input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .input-line button {
-  align-self: center;
-  padding: 8px 15px;
-  border: 1px solid var(--copper);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--copper);
-  font-size: 0.72rem;
-  cursor: pointer;
+  min-height: var(--hit-target);
+  padding-inline: var(--space-lg);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.input-line button:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-accent) 84%, var(--color-ink));
 }
 
 .input-line button:disabled {
+  border-color: var(--color-rule-2);
+  background: var(--color-paper-3);
+  color: var(--color-muted);
   cursor: not-allowed;
-  opacity: 0.4;
+  opacity: 0.55;
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .interpreter-note {
-  display: block;
-  margin-top: 8px;
-  font-size: 0.54rem;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.stage-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-top: auto;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
 }
 
 .clock {
-  color: var(--text-primary);
-  font-size: 0.76rem;
-}
-
-@keyframes drift {
-  to {
-    transform: rotate(360deg);
-  }
+  color: var(--color-ink-2);
+  font-family: var(--font-outlier);
+  font-variant-numeric: tabular-nums;
 }
 
 @keyframes blink {
   50% {
-    opacity: 0.2;
+    opacity: 0.25;
     transform: translateY(-2px);
   }
 }
@@ -644,16 +562,10 @@ h2 {
 @media (max-width: 900px) {
   .assistant-stage {
     min-height: 540px;
-    padding: 28px 24px;
-  }
-
-  .message {
-    max-width: 92%;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .presence-ring,
   .thinking i {
     animation: none;
   }
