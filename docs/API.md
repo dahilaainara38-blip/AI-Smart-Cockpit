@@ -192,12 +192,16 @@ Response data:
 }
 ```
 
-The current interpreter supports absolute temperature such as
-“把空调调到24度” and relative changes such as “调低一点”. It calls the same
-`VehicleControlService` used by the manual control interface. Cloud-model
-integration will replace the interpreter behind the same interface.
+The interpreter supports explicit and relative vehicle controls, implicit comfort
+requests, deterministic domain workflows and long-term-memory operations. Every
+vehicle-control path calls the same `VehicleControlService` used by the manual
+control interface.
 
-When DeepSeek is configured, `interpreter` is returned as `DEEPSEEK`.
+Explicit high-frequency vehicle commands use `RULE_FAST` and skip the model while
+still writing command audit and session memory.
+
+When DeepSeek is configured for other natural-language requests, `interpreter`
+is returned as `DEEPSEEK`.
 Model failures automatically fall back to the rule-based interpreter, in which
 case the response reports `RULE_BASED`.
 
@@ -564,7 +568,14 @@ Optional:
 
 ```bash
 EVAL_CASES=eval/cases/failures.json make eval
+make eval-a1
+make eval-a2
+make eval-a3
 ```
+
+`eval-a1` checks 10 memory references, `eval-a2` checks 50 ordered tool-selection
+cases, and `eval-a3` checks high-frequency fast-path latency, zero LLM calls and
+follow-up memory.
 
 Evidence is written to:
 

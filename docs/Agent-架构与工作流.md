@@ -4,9 +4,9 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | 第二阶段确认与 S1 跨域 Workflow 已实现 |
-| 当前模式 | 单 Agent + Mock 域服务 + 结构化动作 + Java Workflow |
-| 后续模式 | 按需接入 Spring AI ToolCallingAdvisor |
+| 状态 | 规则快路径、动态只读工具、写工具确认和 S1 跨域 Workflow 均已实现 |
+| 当前模式 | 规则快路径 + 单 Agent + Mock 域服务 + Java Workflow |
+| 后续方向 | 正式权限体系、更多业务域和可选多 Agent 评估 |
 
 ## 2. 核心决策
 
@@ -27,6 +27,7 @@ Agent 可以提出行动计划，但不能决定用户身份、车辆权限和�
   ↓
 Request Router
   ├── 触屏按钮 → Direct Vehicle Control，不调用模型
+  ├── 明确高频车控 → RULE_FAST
   └── 自然语言 → Single Agent
                        ↓
                 AgentDecision / TaskPlan
@@ -42,7 +43,7 @@ Request Router
 
 | 请求 | 执行模式 |
 |---|---|
-| 把空调调到24度 | 单工具结构化动作 |
+| 把空调调到24度 | `RULE_FAST` 单工具结构化动作 |
 | 我有点热 | 模型提出动作，等待用户确认 |
 | 调到24度并打开座椅通风 | 有序动作计划 + Java Workflow |
 | 看看天气，下雨就开除湿 | Mock 域查询 + Java 条件分支 + 车辆动作 |
@@ -59,6 +60,8 @@ set_window_position
 set_ambient_light
 set_door_lock
 set_climate_mode
+set_climate_fan_level
+set_air_care_mode
 set_volume
 set_media_playback
 ```
@@ -122,8 +125,8 @@ S1 条件流程：
 - “可以/不用”确定性识别。
 - 数据库行锁防止重复确认。
 
-将来接入 Spring AI 工具确认时，不能同时维护两套权威确认状态。框架负责暂停
-工具循环，MySQL 继续保存确认记录和审计证据。
+Spring AI 写工具确认已经接入；框架负责暂停工具循环，MySQL 保存待确认动作和
+审计证据，不依赖框架内存中的临时状态。
 
 ## 8. Spring AI Tool Calling 边界
 
@@ -136,20 +139,18 @@ Spring AI 2.1 的 `ToolCallingAdvisor` 会递归执行模型请求的工具，�
 - [ToolCallingAdvisor](https://docs.spring.io/spring-ai/reference/2.1-SNAPSHOT/tools/tool-calling-advisor.html)
 - [Tool Call Confirmation](https://docs.spring.io/spring-ai/reference/api/tools/tool-call-confirmation.html)
 
-当前 V1 暂不让 `ToolCallingAdvisor` 自动执行车辆工具，而是让模型输出结构化动作，
-由 Java Workflow 执行。原因：
+当前实现同时保留两条模型链路：
 
-- 执行路径更容易预校验和测试。
-- 任务进度和部分成功更容易展示。
-- 当前工具数量较少，不需要动态发现工具。
-- 避免与现有数据库确认状态重复。
+- 普通明确指令走结构化动作或 `RULE_FAST`。
+- 需要动态检查时，模型可以调用只读工具；写工具会暂停并等待用户确认。
 
-当需要“先查询状态，再根据结果动态选择工具”时，再启用自动 Tool Calling。
+这样既能动态读取真实车辆状态，也保留数据库中的单一权威确认状态。
 
 当前已实现：
 
 - 最多 5 个有序动作。
-- 空调温度、空调开关、座椅通风、车窗、氛围灯和车门锁六个白名单工具。
+- 11 个白名单车辆工具，覆盖空调、风速、空气护理、座椅、车窗、灯光、门锁、
+  音量和媒体。
 - 所有动作执行前统一参数校验。
 - 每个动作独立 `commandId`。
 - 前端显示 `WORKFLOW / N COMMANDS`。
@@ -168,7 +169,7 @@ Agent V2 第一阶段：
 
 Agent V2 第二阶段：
 
-- 六个写工具通过 `@Tool` 注册，并设置 `requiresConfirmation=true`。
+- 写工具通过 `@Tool` 注册，并设置 `requiresConfirmation=true`。
 - 模型完成只读检查后可以直接请求写工具。
 - Spring AI 在任一写操作执行前暂停整个回复。
 - 暂停的 Tool Calls 转换为结构化动作计划。

@@ -9,8 +9,8 @@
 | 当前版本 | 10 轮会话、滚动摘要、工作指代、长期偏好和管理 API |
 | 后续目标 | 正式身份权限、历史事件摘要和按需语义检索 |
 
-本文记录智能座舱长期记忆系统的设计结论。代码实现前应以本文为讨论基线，
-实际落地时再创建 Flyway 迁移、接口和测试。
+本文记录智能座舱长期记忆系统的设计结论和已落地实现。V1/V2 已包含 Flyway
+迁移、接口、策略、测试和手机端管理页；V3 内容仍属于后续规划。
 
 ## 2. 核心原则
 
@@ -43,7 +43,7 @@
 |---|---|---|
 | 对话记忆 | 当前会话最近消息 | `assistant_message` |
 | 任务记忆 | 待确认参数、状态、过期时间 | `assistant_session_context` |
-| 用户长期记忆 | 温度、座椅、回答风格等偏好 | 计划新增 `user_memory` |
+| 用户长期记忆 | 温度、座椅、回答风格等偏好 | `user_memory` |
 | 事件记录 | 历史车辆操作和重要交互 | 优先复用 `vehicle_command` |
 | 车辆实时状态 | 当前空调、车门、电量等 | `VehicleControlService` 实时查询 |
 
@@ -60,7 +60,7 @@ com.example.aismartcockpit.memory
 ├── MemoryService
 ├── MemoryExtractor
 ├── MemoryPolicy
-├── MemoryRetriever
+├── MemoryContextBuilder
 ├── UserMemoryEntity
 ├── MemoryChangeLogEntity
 └── repositories
@@ -71,7 +71,7 @@ com.example.aismartcockpit.memory
 | 组件 | 职责 |
 |---|---|
 | Agent Orchestrator | 理解用户、选择工具、组织回复 |
-| MemoryRetriever | 为当前任务读取相关长期记忆 |
+| MemoryContextBuilder | 读取相关长期记忆并组装当前任务上下文 |
 | Context Builder | 合并记忆、车辆状态、会话和待确认任务 |
 | MemoryExtractor | 从明确表达中提取记忆候选 |
 | MemoryPolicy | 检查白名单、范围、置信度和冲突 |
@@ -308,7 +308,8 @@ vehicle_id VARCHAR(32)
 
 ## 9. 多用户与权限
 
-长期记忆必须在正式用户身份完成后才能启用。
+正式上线前必须接入真实用户身份和车辆绑定。当前实现已提供服务层用户隔离，
+但 HTTP Controller 仍固定使用 `demo-user`，因此只能用于开发演示。
 
 当前 `demo-user` 只适用于开发演示，不能用于真实私人偏好。
 
@@ -333,15 +334,15 @@ vehicle_id VARCHAR(32)
 
 ## 10. 记忆管理界面
 
-后续建议在手机端个人中心增加“AI 记忆管理”：
+手机端“AI 记忆”页面已经实现：
 
-- 查看我的偏好。
+- 查看当前偏好。
 - 查看待确认记忆。
 - 批准或拒绝候选记忆。
 - 修改错误偏好。
 - 删除单条记忆。
 - 暂停长期记忆提取和使用。
-- 查看记忆来源会话和时间。
+- 查看来源和更新时间。
 
 用户删除偏好后，后续 Agent 不再读取；车辆审计记录是否保留应遵循独立审计和隐私策略。
 

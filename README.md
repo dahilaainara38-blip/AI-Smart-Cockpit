@@ -58,6 +58,7 @@ V1.0 要打通一条可复现的三端业务闭环：
 - 唤醒词、回声消除和音频降噪。
 - 用户登录、车辆绑定和正式权限体系。
 - 手机端操作历史和正式 PWA 安装流程。
+- A4 从 3 个业务域扩展到 10 个业务域的成本实验。
 
 ## 技术栈
 
@@ -75,8 +76,11 @@ V1.0 要打通一条可复现的三端业务闭环：
 
 ```text
 AI-Smart-Cockpit/
-├── docs/                 API 文档
+├── docs/                 API、架构、赛题、测试与报告文档
+├── eval/                 评测用例和 runner
 ├── frontend/             Vue 3 + TypeScript 座舱与手机前端
+├── output/               技术报告 PDF 和校验值
+├── scripts/              doctor、启停和提交打包脚本
 ├── src/main/java/        后端业务代码
 ├── src/main/resources/
 │   ├── db/migration/     Flyway 数据库迁移
@@ -84,6 +88,8 @@ AI-Smart-Cockpit/
 ├── src/test/             自动化测试
 ├── compose.yml           MySQL 本地开发环境
 ├── .env.example          环境变量模板
+├── Makefile              一键启动、测试、评测和打包入口
+├── design.md             锁定的前端设计系统
 ├── README.md             项目入口说明
 ├── versions.md           模块来源、变更和人工审核记录
 ├── 技术细节.md           架构、链路与关键实现
@@ -148,6 +154,10 @@ docker compose ps
 ```
 
 项目开发数据库使用宿主机端口 `3307`，避免与已有 MySQL 的 `3306` 端口冲突。
+
+MySQL 数据保存在 Docker named volume 中。环境变量只在数据卷首次初始化时生效；
+如果已经用某个密码创建过数据卷，再修改 `.env` 不会自动改掉数据库密码。遇到
+`Access denied for user 'cockpit'` 时，应恢复原密码，或在备份后重建开发数据卷。
 
 启动后端：
 
@@ -310,7 +320,9 @@ LLM_MODEL=deepseek-flash
 6. ASR、TTS 完整语音闭环。
 7. 权限、异常、测试、部署和竞赛演示。
 
-当前已完成第 1 至第 5 阶段。手机端 Web 版已经完成基础车辆控制和助手交互，正式账号、操作历史、PWA 和完整语音闭环仍待开发。
+当前已完成第 1 至第 6 阶段。第 7 阶段已完成自动化测试、评测证据、一键启动
+和提交打包；正式账号与车辆权限、手机端操作历史、PWA、真实设备兼容性和
+人工听感验收仍需完善。
 
 ## 开发约束
 

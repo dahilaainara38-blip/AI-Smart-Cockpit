@@ -293,7 +293,7 @@ MySQL 审计 + REST 状态 + WebSocket
   <section class="page">
     <div class="page-title">AI 智能座舱 / 05 复现与提交</div>
     <h2>一条命令启动，一组命令复现证据</h2>
-    <pre>cp .env.example .env
+    <pre>make doctor
 make up
 
 make eval
@@ -312,12 +312,15 @@ make package</pre>
         <tr><td>可运行工程</td><td>源码、README、requirements.txt、Docker Compose</td><td class="pass">已完成</td></tr>
         <tr><td>评测适配层</td><td>HTTP API、CLI runner、JSON/JSONL/CSV/SVG</td><td class="pass">已完成</td></tr>
         <tr><td>L2 报告</td><td>L2 能力评测记录与运行产物</td><td class="pass">已完成</td></tr>
-        <tr><td>工程 zip</td><td>不超过 200MB，排除密钥和依赖</td><td class="pass">make package</td></tr>
+        <tr><td>工程 zip</td><td>不超过 200MB，包含安全演示 .env，不含真实密钥</td><td class="pass">已完成</td></tr>
         <tr><td>演示视频</td><td>不超过 3 分钟 MP4</td><td class="pending">需按脚本录制</td></tr>
       </tbody>
     </table>
     <h3>已知边界</h3>
     <ul>
+      <li>首次启动需要 Docker Desktop、Java 21、Node.js 22+、Make、Bash 和网络。</li>
+      <li>完整模型和阿里云语音能力需要评测方填写自己的密钥。</li>
+      <li>全新机器和空 MySQL 数据卷的最终解压演示仍需人工验收。</li>
       <li>A4 尚未实现，不纳入本报告的能力结论。</li>
       <li>真实麦克风、强噪声、方言和 TTS 听感仍需现场人工验收。</li>
       <li>正式登录、车辆绑定和 WebSocket 鉴权尚未完成。</li>
