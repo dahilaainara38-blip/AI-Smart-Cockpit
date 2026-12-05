@@ -1,0 +1,16 @@
+{
+  "name": "memory-references-10",
+  "isolateSessions": true,
+  "cases": [
+    {"setup": ["帮我找附近的餐厅"], "query": "第二个", "expectedTools": [], "expectedContains": "江畔面屋", "faults": []},
+    {"setup": ["帮我找附近的餐厅"], "query": "那个便宜的", "expectedTools": [], "expectedContains": "江畔面屋", "faults": []},
+    {"setup": ["帮我找附近的餐厅"], "query": "评分最高的那家", "expectedTools": [], "expectedContains": "南岸小馆", "faults": []},
+    {"setup": ["帮我找附近的餐厅"], "query": "离我最近的", "expectedTools": [], "expectedContains": "南岸小馆", "faults": []},
+    {"setup": ["把空调调到24度"], "query": "刚才最后设置了什么", "expectedTools": [], "expectedContains": "24", "faults": []},
+    {"setup": ["把风速调到3档"], "query": "刚才最后设置了什么", "expectedTools": [], "expectedContains": "3", "faults": []},
+    {"setup": ["以后默认24度"], "query": "按默认温度调整", "expectedTools": ["set_climate_temperature"], "faults": []},
+    {"setup": ["把音量调到30"], "query": "刚才最后设置了什么", "expectedTools": [], "expectedContains": "音量设为30", "faults": []},
+    {"setup": ["把车窗开度调到30%"], "query": "刚才最后设置了什么", "expectedTools": [], "expectedContains": "车窗", "faults": []},
+    {"setup": ["播放音乐"], "query": "刚才最后设置了什么", "expectedTools": [], "expectedContains": "播放城市夜航", "faults": []}
+  ]
+}

@@ -10,9 +10,9 @@ import java.util.List;
 public class MockRestaurantService {
 
 	private static final List<Restaurant> RESTAURANTS = List.of(
-			new Restaurant("南岸小馆", "本帮菜", 860, 4.8, true),
-			new Restaurant("江畔面屋", "面馆", 1_200, 4.6, true),
-			new Restaurant("梧桐食集", "融合菜", 1_800, 4.7, false)
+			new Restaurant("南岸小馆", "本帮菜", 860, 4.8, true, 68),
+			new Restaurant("江畔面屋", "面馆", 1_200, 4.6, true, 32),
+			new Restaurant("梧桐食集", "融合菜", 1_800, 4.7, false, 85)
 	);
 
 	public List<Restaurant> nearby(String city) {
@@ -28,7 +28,8 @@ public class MockRestaurantService {
 				restaurants.stream()
 						.map(restaurant -> new DomainCardItem(
 								restaurant.name() + " · " + restaurant.category(),
-								restaurant.rating() + "分 · "
+								"¥" + restaurant.pricePerPerson() + "/人 · "
+										+ restaurant.rating() + "分 · "
 										+ distance(restaurant.distanceMeters())
 										+ " · "
 										+ (restaurant.open() ? "营业中" : "休息中")
@@ -49,7 +50,8 @@ public class MockRestaurantService {
 			String category,
 			int distanceMeters,
 			double rating,
-			boolean open
+			boolean open,
+			int pricePerPerson
 	) {
 	}
 }

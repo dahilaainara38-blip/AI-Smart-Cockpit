@@ -101,7 +101,7 @@ class EvaluationServiceTests {
 	}
 
 	@Test
-	void llmTimeoutFallsBackAndKeepsTheTurnCommittable() {
+	void llmTimeoutDoesNotAffectDeterministicFastControl() {
 		var response = evaluationService.handleTurn(new EvalTurnRequest(
 				"把空调调到24度",
 				"RUN-EVAL-LLM-TIMEOUT",
@@ -111,7 +111,7 @@ class EvaluationServiceTests {
 		));
 
 		assertThat(response.status()).isEqualTo("SUCCEEDED");
-		assertThat(response.interpreter()).isEqualTo("RULE_BASED");
+		assertThat(response.interpreter()).isEqualTo("RULE_FAST");
 		assertThat(response.toolCalls()).singleElement()
 				.satisfies(call -> {
 					assertThat(call.name())
@@ -120,6 +120,39 @@ class EvaluationServiceTests {
 				});
 		assertThat(response.vehicle().state().climate().temperature())
 				.isEqualTo(24);
+	}
+
+	@Test
+	void highFrequencyCommandUsesFastPathAndKeepsFollowUpMemory() {
+		var command = evaluationService.handleTurn(new EvalTurnRequest(
+				"把空调调到24度",
+				"RUN-EVAL-FAST-PATH",
+				null,
+				List.of(new EvalFaultConfig("LLM_ERROR", null)),
+				null
+		));
+		var followUp = evaluationService.handleTurn(new EvalTurnRequest(
+				"刚才最后设置了什么",
+				"RUN-EVAL-FAST-PATH",
+				command.sessionId(),
+				List.of(),
+				null
+		));
+
+		assertThat(command.status()).isEqualTo("SUCCEEDED");
+		assertThat(command.interpreter()).isEqualTo("RULE_FAST");
+		assertThat(command.llmCallCount()).isZero();
+		assertThat(command.inputTokens()).isZero();
+		assertThat(command.toolCalls()).singleElement()
+				.satisfies(call -> {
+					assertThat(call.name())
+							.isEqualTo("set_climate_temperature");
+					assertThat(call.status()).isEqualTo("SUCCEEDED");
+				});
+		assertThat(followUp.status()).isEqualTo("SUCCEEDED");
+		assertThat(followUp.interpreter()).isEqualTo("MEMORY_SERVICE");
+		assertThat(followUp.llmCallCount()).isZero();
+		assertThat(followUp.reply()).contains("空调温度设为24摄氏度");
 	}
 
 	@Test

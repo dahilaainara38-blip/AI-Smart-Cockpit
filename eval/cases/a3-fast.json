@@ -1,0 +1,21 @@
+{
+  "name": "a3-fast",
+  "maxLlmCalls": 0,
+  "maxDurationMs": 1000,
+  "cases": [
+    {"query": "把空调调到24度", "expectedTools": ["set_climate_temperature"], "faults": []},
+    {"query": "再高两度", "expectedTools": ["set_climate_temperature"], "faults": []},
+    {"query": "把风速调到3档", "expectedTools": ["set_climate_fan_level"], "faults": []},
+    {"query": "打开座椅通风", "expectedTools": ["set_seat_ventilation"], "faults": []},
+    {"query": "把座椅通风调到2档", "expectedTools": ["set_seat_ventilation"], "faults": []},
+    {"query": "打开车窗", "expectedTools": ["set_window_position"], "faults": []},
+    {"query": "只打开左前车窗", "expectedTools": ["set_window_position"], "faults": []},
+    {"query": "关闭车窗", "expectedTools": ["set_window_position"], "faults": []},
+    {"query": "把氛围灯调成蓝色", "expectedTools": ["set_ambient_light"], "faults": []},
+    {"query": "把音量调到40", "expectedTools": ["set_volume"], "faults": []},
+    {"query": "静音", "expectedTools": ["set_volume"], "faults": []},
+    {"query": "取消静音", "expectedTools": ["set_volume"], "faults": []},
+    {"query": "空调开除湿", "expectedTools": ["set_climate_mode"], "faults": []},
+    {"query": "刚才最后设置了什么", "expectedTools": [], "expectedInterpreter": "MEMORY_SERVICE", "faults": []}
+  ]
+}

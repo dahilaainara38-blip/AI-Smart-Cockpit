@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>AI 智能座舱技术报告</title>
+  <style>
+    :root {
+      --ink: #1b2525;
+      --muted: #64716e;
+      --paper: #f7f5ee;
+      --well: #ece9df;
+      --accent: #b86228;
+      --line: #d7d3c7;
+      --live: #2e7c57;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--paper); color: var(--ink); }
+    body {
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-size: 10.5pt;
+      line-height: 1.65;
+    }
+    .page {
+      min-height: 277mm;
+      padding: 18mm 19mm 16mm;
+      page-break-after: always;
+      position: relative;
+    }
+    .page:last-child { page-break-after: auto; }
+    h1, h2, h3 { margin: 0; font-weight: 600; }
+    h1 { font-size: 30pt; line-height: 1.12; letter-spacing: -0.03em; }
+    h2 { font-size: 19pt; margin-bottom: 7mm; }
+    h3 { font-size: 12pt; margin: 5mm 0 2mm; }
+    p { margin: 0 0 3mm; }
+    .kicker { color: var(--accent); font-size: 9pt; margin-bottom: 5mm; }
+    .lead { color: var(--muted); font-size: 13pt; max-width: 44ch; }
+    .cover {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background:
+        linear-gradient(var(--line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--line) 1px, transparent 1px),
+        var(--paper);
+      background-size: 18mm 18mm;
+    }
+    .cover .title-block { margin-top: 32mm; max-width: 160mm; }
+    .cover .meta {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4mm 10mm;
+      padding-top: 6mm;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8mm; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5mm; }
+    .card { background: var(--well); border-radius: 3mm; padding: 5mm; }
+    .card strong { display: block; font-size: 18pt; color: var(--accent); }
+    .card span { color: var(--muted); font-size: 9pt; }
+    table { width: 100%; border-collapse: collapse; margin: 3mm 0 5mm; }
+    th, td { padding: 2.7mm 3mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { text-align: left; color: var(--muted); font-weight: 500; font-size: 9pt; }
+    code {
+      font-family: "SFMono-Regular", "Menlo", monospace;
+      font-size: 8.5pt;
+      background: var(--well);
+      padding: 0.3mm 1.2mm;
+      border-radius: 1mm;
+    }
+    pre {
+      margin: 3mm 0;
+      padding: 4mm;
+      white-space: pre-wrap;
+      border-left: 2px solid var(--accent);
+      background: var(--well);
+      font-family: "SFMono-Regular", "Menlo", monospace;
+      font-size: 8.5pt;
+      line-height: 1.55;
+    }
+    .note { color: var(--muted); font-size: 9pt; }
+    .pass { color: var(--live); font-weight: 600; }
+    .pending { color: var(--accent); font-weight: 600; }
+    .page-no {
+      position: absolute;
+      right: 19mm;
+      bottom: 8mm;
+      color: var(--muted);
+      font-size: 8pt;
+    }
+    .page-title { color: var(--muted); font-size: 8.5pt; margin-bottom: 8mm; }
+    ul { margin: 2mm 0 4mm 5mm; padding: 0; }
+    li { margin-bottom: 1.5mm; }
+    @page { size: A4; margin: 0; }
+  </style>
+</head>
+<body>
+  <section class="page cover">
+    <div class="title-block">
+      <div class="kicker">大众创新大赛 · 技术报告</div>
+      <h1>AI 智能座舱<br>语音助手与远程车辆交互系统</h1>
+      <p class="lead" style="margin-top: 7mm;">
+        单 Agent、Java Workflow、真实设备状态同步与可复现评测。
+      </p>
+    </div>
+    <div class="meta">
+      <div>产品版本：V1.0 开发版</div>
+      <div>报告日期：2026-12-05</div>
+      <div>技术栈：Java 21 / Spring Boot 4.2 / Vue 3 / MySQL 8.4</div>
+      <div>模型与语音：DeepSeek / 阿里云 ASR TTS</div>
+    </div>
+    <div class="page-no">01</div>
+  </section>
+
+  <section class="page">
+    <div class="page-title">AI 智能座舱 / 01 项目与架构</div>
+    <h2>一个入口，一条受控执行链路</h2>
+    <p>
+      系统面向驾驶者与乘客，将座舱语音、文字输入、手机远程控制和虚拟汽车状态统一到
+      同一业务链路。模型负责理解与选择动作，Java 服务负责权限、参数、顺序、确认、幂等、
+      设备执行、审计和实时同步。
+    </p>
+    <pre>座舱语音 / 文字 / 手机
+        ↓
+高频规则快路径 / 单 Agent / Mock 域 Workflow
+        ↓
+Java 参数校验与确认
+        ↓
+VehicleControlService
+        ↓
+虚拟汽车执行
+        ↓
+MySQL 审计 + REST 状态 + WebSocket
+        ↓
+座舱端与手机端同步</pre>
+    <div class="grid-2">
+      <div class="card">
+        <strong>11 个</strong>
+        <span>车辆白名单工具，包含空调、风速、空气护理、座椅、车窗、灯光、门锁、音量和媒体</span>
+      </div>
+      <div class="card">
+        <strong>10 轮</strong>
+        <span>最近完整消息窗口，叠加有界摘要、最近操作和 10 分钟工作记忆</span>
+      </div>
+      <div class="card">
+        <strong>5 个</strong>
+        <span>单轮最大有序动作数；全部动作执行前统一校验</span>
+      </div>
+      <div class="card">
+        <strong>0 次</strong>
+        <span>A3 明确高频车控的模型调用次数，实测 P95 32ms</span>
+      </div>
+    </div>
+    <div class="page-no">02</div>
+  </section>
+
+  <section class="page">
+    <div class="page-title">AI 智能座舱 / 02 L1 基础功能</div>
+    <h2>L1 核心闭环已完成</h2>
+    <table>
+      <thead>
+        <tr><th>模块</th><th>当前实现</th><th>主要证据</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>M1 输入与理解</td>
+          <td>DeepSeek 结构化意图、规则降级；车控、天气、音乐、餐厅；支持热、冷、闷、嗓子干</td>
+          <td class="pass">规则与服务测试通过</td>
+        </tr>
+        <tr>
+          <td>M2 多步与跨域</td>
+          <td>最多 5 个有序动作；天气条件下暂停音乐、除湿；then / else 分支隔离</td>
+          <td class="pass">50/50 工具选择</td>
+        </tr>
+        <tr>
+          <td>M3 多轮记忆</td>
+          <td>10 轮消息、摘要、最近操作、界面候选、长期偏好与用户删除</td>
+          <td class="pass">30 轮 30/30 + 记忆引用 10/10</td>
+        </tr>
+        <tr>
+          <td>M4 界面联动</td>
+          <td>座舱和手机同页对话、卡片、状态与控制；REST + WebSocket 同步；无原始 JSON</td>
+          <td class="pass">浏览器验收、前端构建</td>
+        </tr>
+        <tr>
+          <td>M5 语音</td>
+          <td>阿里云短语音与实时 ASR、TTS、PARTIAL、VAD、spokenText、打断播报</td>
+          <td class="pending">真实麦克风与听感待最终人工验收</td>
+        </tr>
+        <tr>
+          <td>M6 可观测与成本</td>
+          <td>messages、实际 token、LLM 次数、工具链、耗时、评估报告与变更记录</td>
+          <td class="pass">30 轮平台期、A1-A3 报告</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="note">
+      77 项后端自动化测试全部通过。车辆状态以虚拟设备快照为唯一主数据；命令只有在设备
+      返回成功后才标记成功。
+    </p>
+    <div class="page-no">03</div>
+  </section>
+
+  <section class="page">
+    <div class="page-title">AI 智能座舱 / 03 L2 挑战项</div>
+    <h2>上下文、快出和指代均有可复现证据</h2>
+    <table>
+      <thead>
+        <tr><th>项目</th><th>自测结果</th><th>关键指标</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>A1 上下文稳态</td>
+          <td class="pass">30/30；记忆引用 10/10</td>
+          <td>第 12 轮平台期；input token 1045-1188</td>
+        </tr>
+        <tr>
+          <td>A2 工具选择与分工</td>
+          <td class="pass">50/50</td>
+          <td>成功率 100%；P95 25ms；LLM 0 次</td>
+        </tr>
+        <tr>
+          <td>A3 高频快出且不遗忘</td>
+          <td class="pass">14/14</td>
+          <td>LLM 0 次；P95 32ms；后续操作可回忆</td>
+        </tr>
+        <tr>
+          <td>A4 域扩展经济性</td>
+          <td class="pending">未实现</td>
+          <td>尚无 3 域扩展至 10 域实验</td>
+        </tr>
+        <tr>
+          <td>A5 界面感知指代</td>
+          <td class="pass">10/10</td>
+          <td>第二个、最便宜、评分最高、距离最近</td>
+        </tr>
+      </tbody>
+    </table>
+    <h3>A3 快路径</h3>
+    <pre>明确高频车控
+  → RuleBasedIntentInterpreter
+  → RULE_FAST
+  → 参数校验
+  → VehicleControlService
+  → 命令审计 + 状态同步 + 会话记忆</pre>
+    <p class="note">
+      快路径不等于绕过安全控制：模型被跳过，但服务器车辆身份、参数校验、设备执行、
+      幂等和审计仍完整保留。
+    </p>
+    <div class="page-no">04</div>
+  </section>
+
+  <section class="page">
+    <div class="page-title">AI 智能座舱 / 04 安全、记忆与可观测性</div>
+    <h2>模型不拥有最终车辆控制权</h2>
+    <div class="grid-2">
+      <div>
+        <h3>执行边界</h3>
+        <ul>
+          <li>模型只能选择白名单工具。</li>
+          <li>车辆与用户身份由服务端注入。</li>
+          <li>最多 5 个动作，执行前统一校验。</li>
+          <li>单个失败不前滚已成功动作。</li>
+          <li>门锁和高风险隐式动作必须确认。</li>
+          <li>命令结果只以设备回传为准。</li>
+        </ul>
+      </div>
+      <div>
+        <h3>记忆优先级</h3>
+        <pre>当前明确指令
+> 车辆真实状态
+> 待确认动作
+> 已确认长期偏好
+> 最近对话与摘要</pre>
+      </div>
+    </div>
+    <h3>可观测字段</h3>
+    <table>
+      <tbody>
+        <tr><td>会话与轮次</td><td><code>sessionId / turn / occurredAt</code></td></tr>
+        <tr><td>模型</td><td><code>model / messages / inputTokens / outputTokens / llmCallCount</code></td></tr>
+        <tr><td>工具</td><td><code>toolName / parameters / status / durationMs / commandId</code></td></tr>
+        <tr><td>端到端</td><td><code>interpreter / reply / spokenText / vehicle stateVersion</code></td></tr>
+      </tbody>
+    </table>
+    <p class="note">
+      A2 目前主要验证确定性工具选择；工具故障后的完整任务恢复率仍需扩大样本，
+      本报告不将其表述为已经达标的官方成绩。
+    </p>
+    <div class="page-no">05</div>
+  </section>
+
+  <section class="page">
+    <div class="page-title">AI 智能座舱 / 05 复现与提交</div>
+    <h2>一条命令启动，一组命令复现证据</h2>
+    <pre>cp .env.example .env
+make up
+
+make eval
+make eval-memory-30
+make eval-a1
+make eval-a2
+make eval-a3
+
+make down
+make package</pre>
+    <table>
+      <thead>
+        <tr><th>材料</th><th>产物</th><th>状态</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>可运行工程</td><td>源码、README、requirements.txt、Docker Compose</td><td class="pass">已完成</td></tr>
+        <tr><td>评测适配层</td><td>HTTP API、CLI runner、JSON/JSONL/CSV/SVG</td><td class="pass">已完成</td></tr>
+        <tr><td>L2 报告</td><td>L2 能力评测记录与运行产物</td><td class="pass">已完成</td></tr>
+        <tr><td>工程 zip</td><td>不超过 200MB，排除密钥和依赖</td><td class="pass">make package</td></tr>
+        <tr><td>演示视频</td><td>不超过 3 分钟 MP4</td><td class="pending">需按脚本录制</td></tr>
+      </tbody>
+    </table>
+    <h3>已知边界</h3>
+    <ul>
+      <li>A4 尚未实现，不纳入本报告的能力结论。</li>
+      <li>真实麦克风、强噪声、方言和 TTS 听感仍需现场人工验收。</li>
+      <li>正式登录、车辆绑定和 WebSocket 鉴权尚未完成。</li>
+      <li>正式阈值未公开，本报告只陈述自测指标。</li>
+    </ul>
+    <div class="page-no">06</div>
+  </section>
+</body>
+</html>

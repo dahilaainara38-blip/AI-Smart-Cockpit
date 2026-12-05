@@ -43,7 +43,7 @@ class AssistantServiceTests {
 				"assistant-test-24"
 		);
 
-		assertThat(response.interpreter()).isEqualTo("RULE_BASED");
+		assertThat(response.interpreter()).isEqualTo("RULE_FAST");
 		assertThat(response.toolName()).isEqualTo("set_climate_temperature");
 		assertThat(response.command()).isNotNull();
 		assertThat(response.command().status()).isEqualTo(CommandStatus.SUCCEEDED);
@@ -127,6 +127,22 @@ class AssistantServiceTests {
 	}
 
 	@Test
+	void rainQuestionWithoutWeatherKeywordStillReturnsWeatherCard() {
+		AssistantTurnResponse response = assistantService.handleTurn(
+				"北京明天下雨吗",
+				null,
+				"rain-question"
+		);
+
+		assertThat(response.interpreter()).isEqualTo("DOMAIN_WORKFLOW");
+		assertThat(response.toolName()).isNull();
+		assertThat(response.command()).isNull();
+		assertThat(response.cards()).extracting("type")
+				.containsExactly("WEATHER");
+		assertThat(response.reply()).contains("北京");
+	}
+
+	@Test
 	void volumeRequestUpdatesAuditedVehicleState() {
 		AssistantTurnResponse response = assistantService.handleTurn(
 				"把音量调到30",
@@ -162,6 +178,81 @@ class AssistantServiceTests {
 		assertThat(response.commands().get(0).state().audio().playing()).isFalse();
 		assertThat(response.commands().get(1).state().climate().mode())
 				.isEqualTo("DRY");
+	}
+
+	@Test
+	void conditionalThenBranchDoesNotExecuteElseActions() {
+		AssistantTurnResponse response = assistantService.handleTurn(
+				"北京天气，如果不下雨就放音乐，否则打开氛围灯",
+				null,
+				"conditional-then-only"
+		);
+
+		assertThat(response.intent().actions())
+				.extracting("tool")
+				.containsExactly("set_media_playback");
+		assertThat(response.commands()).hasSize(1);
+		assertThat(response.commands().getFirst().state().audio().playing())
+				.isTrue();
+		assertThat(response.commands().getFirst().state().ambientLight().power())
+				.isFalse();
+	}
+
+	@Test
+	void conditionalElseBranchControlsAmbientLight() {
+		AssistantTurnResponse response = assistantService.handleTurn(
+				"北京天气，如果下雨就放音乐，否则打开氛围灯",
+				null,
+				"conditional-else-ambient"
+		);
+
+		assertThat(response.intent().actions())
+				.extracting("tool")
+				.containsExactly("set_ambient_light");
+		assertThat(response.commands()).hasSize(1);
+		assertThat(response.commands().getFirst().state().ambientLight().power())
+				.isTrue();
+	}
+
+	@Test
+	void specificSongRequestPlaysSelectedMockTrack() {
+		AssistantTurnResponse response = assistantService.handleTurn(
+				"播放晴天",
+				null,
+				"play-sunny-day"
+		);
+
+		assertThat(response.interpreter()).isEqualTo("DOMAIN_WORKFLOW");
+		assertThat(response.command()).isNotNull();
+		assertThat(response.command().status())
+				.isEqualTo(CommandStatus.SUCCEEDED);
+		assertThat(response.command().state().audio().track())
+				.isEqualTo("晴天");
+		assertThat(response.cards()).extracting("type")
+				.containsExactly("MUSIC");
+	}
+
+	@Test
+	void singleWindowAndColorRequestsReachTheirSelectedTargets() {
+		AssistantTurnResponse window = assistantService.handleTurn(
+				"只打开左前车窗",
+				null,
+				"single-front-left-window"
+		);
+		AssistantTurnResponse color = assistantService.handleTurn(
+				"把氛围灯调成蓝色",
+				window.sessionId(),
+				"ambient-blue"
+		);
+
+		assertThat(window.command().state().windows().positions())
+				.containsEntry("FRONT_LEFT", 100)
+				.containsEntry("FRONT_RIGHT", 0)
+				.containsEntry("REAR_LEFT", 0)
+				.containsEntry("REAR_RIGHT", 0);
+		assertThat(color.command().state().ambientLight().power()).isTrue();
+		assertThat(color.command().state().ambientLight().color())
+				.isEqualTo("#4A90E2");
 	}
 
 	@Test
@@ -268,6 +359,30 @@ class AssistantServiceTests {
 				.isEqualTo("HUMIDIFY");
 		assertThat(confirmed.command().state().airCare().humidity())
 				.isEqualTo(55);
+	}
+
+	@Test
+	void stuffyCabinRequiresConfirmationBeforeFanMode() {
+		AssistantTurnResponse proposed = assistantService.handleTurn(
+				"我有点闷",
+				null,
+				null
+		);
+
+		assertThat(proposed.sessionState())
+				.isEqualTo("AWAITING_CONFIRMATION");
+		assertThat(proposed.command()).isNull();
+		assertThat(proposed.reply()).contains("送风");
+
+		AssistantTurnResponse confirmed = assistantService.handleTurn(
+				"可以",
+				proposed.sessionId(),
+				"fan-mode-confirmation"
+		);
+
+		assertThat(confirmed.command()).isNotNull();
+		assertThat(confirmed.command().state().climate().mode())
+				.isEqualTo("FAN");
 	}
 
 	@Test

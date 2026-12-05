@@ -12,6 +12,8 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlConfig;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
@@ -171,6 +173,39 @@ class MemoryServiceTests {
 		assertThat(referenced.command()).isNull();
 		assertThat(referenced.interpreter()).isEqualTo("MEMORY_SERVICE");
 		assertThat(referenced.reply()).contains("江畔面屋");
+	}
+
+	@Test
+	void restaurantAttributeReferencesResolveVisibleItems() {
+		AssistantTurnResponse restaurants = assistantService.handleTurn(
+				"帮我找附近的餐厅",
+				null,
+				"restaurant-attributes"
+		);
+		AssistantTurnResponse cheapest = assistantService.handleTurn(
+				"那个便宜的",
+				restaurants.sessionId(),
+				"restaurant-cheapest"
+		);
+		AssistantTurnResponse highestRated = assistantService.handleTurn(
+				"评分最高的那家",
+				restaurants.sessionId(),
+				"restaurant-rating"
+		);
+		AssistantTurnResponse nearest = assistantService.handleTurn(
+				"离我最近的",
+				restaurants.sessionId(),
+				"restaurant-nearest"
+		);
+
+		assertThat(cheapest.reply()).contains("江畔面屋");
+		assertThat(highestRated.reply()).contains("南岸小馆");
+		assertThat(nearest.reply()).contains("南岸小馆");
+		assertThat(List.of(cheapest, highestRated, nearest))
+				.allMatch(response ->
+						"MEMORY_SERVICE".equals(response.interpreter())
+								&& response.command() == null
+				);
 	}
 
 	@Test

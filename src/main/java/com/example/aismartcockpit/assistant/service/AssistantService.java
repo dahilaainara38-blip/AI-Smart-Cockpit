@@ -7,6 +7,7 @@ import com.example.aismartcockpit.assistant.entity.AssistantSessionContextEntity
 import com.example.aismartcockpit.assistant.entity.AssistantSessionEntity;
 import com.example.aismartcockpit.assistant.interpreter.ConfirmationInterpreter;
 import com.example.aismartcockpit.assistant.interpreter.IntentInterpreter;
+import com.example.aismartcockpit.assistant.interpreter.RuleBasedIntentInterpreter;
 import com.example.aismartcockpit.assistant.model.AgentAction;
 import com.example.aismartcockpit.assistant.model.AgentIntent;
 import com.example.aismartcockpit.assistant.model.AgentIntentType;
@@ -66,8 +67,12 @@ public class AssistantService {
 	private static final Pattern DRY_THROAT = Pattern.compile(
 			".*(?:嗓子|喉咙).{0,4}干.*"
 	);
+	private static final Pattern STUFFY_CABIN = Pattern.compile(
+			".*(?:有点闷|太闷|空气不流通).*"
+	);
 
 	private final IntentInterpreter intentInterpreter;
+	private final RuleBasedIntentInterpreter fastIntentInterpreter;
 	private final ConfirmationInterpreter confirmationInterpreter;
 	private final CrossDomainOrchestrator crossDomainOrchestrator;
 	private final MemoryTurnService memoryTurnService;
@@ -84,6 +89,7 @@ public class AssistantService {
 
 	public AssistantService(
 			IntentInterpreter intentInterpreter,
+			RuleBasedIntentInterpreter fastIntentInterpreter,
 			ConfirmationInterpreter confirmationInterpreter,
 			CrossDomainOrchestrator crossDomainOrchestrator,
 			MemoryTurnService memoryTurnService,
@@ -99,6 +105,7 @@ public class AssistantService {
 			ObjectMapper objectMapper
 	) {
 		this.intentInterpreter = intentInterpreter;
+		this.fastIntentInterpreter = fastIntentInterpreter;
 		this.confirmationInterpreter = confirmationInterpreter;
 		this.crossDomainOrchestrator = crossDomainOrchestrator;
 		this.memoryTurnService = memoryTurnService;
@@ -273,11 +280,31 @@ public class AssistantService {
 					comfortIntent
 			);
 		}
-		InterpretationResult interpretation = interpret(
-				message,
-				interpretationContext,
-				idempotencyKey
-		);
+		if (isStuffyCabinRequest(message)) {
+			AgentIntent comfortIntent = AgentIntent.proposeActions(List.of(
+					new AgentAction(
+							"set_climate_mode",
+							objectMapper.createObjectNode().put("mode", "FAN")
+					)
+			));
+			return proposePlan(
+					session,
+					context,
+					comfortIntent.actions(),
+					currentTemperature,
+					"RULE_BASED",
+					comfortIntent
+			);
+		}
+		InterpretationResult interpretation =
+				fastVehicleInterpretation(message, interpretationContext);
+		if (interpretation == null) {
+			interpretation = interpret(
+					message,
+					interpretationContext,
+					idempotencyKey
+			);
+		}
 		AgentIntent intent = interpretation.intent();
 
 		if (intent.type() == AgentIntentType.EXECUTE_VEHICLE_ACTIONS) {
@@ -347,6 +374,12 @@ public class AssistantService {
 		return DRY_THROAT.matcher(normalized).matches();
 	}
 
+	private boolean isStuffyCabinRequest(String message) {
+		String normalized = Normalizer.normalize(message, Normalizer.Form.NFKC)
+				.replaceAll("\\s+", "");
+		return STUFFY_CABIN.matcher(normalized).matches();
+	}
+
 	private AgentAction defaultHumidifyAction() {
 		return new AgentAction(
 				AIR_CARE_TOOL,
@@ -384,6 +417,47 @@ public class AssistantService {
 			}
 		}
 		return intentInterpreter.interpret(interpretationContext);
+	}
+
+	private InterpretationResult fastVehicleInterpretation(
+			String message,
+			InterpretationContext context
+	) {
+		if (!looksLikeHighFrequencyVehicleCommand(message)) {
+			return null;
+		}
+		InterpretationResult candidate = fastIntentInterpreter.interpret(context);
+		if (candidate.intent().type() == AgentIntentType.UNSUPPORTED
+				|| candidate.intent().actions().isEmpty()) {
+			return null;
+		}
+		return new InterpretationResult(candidate.intent(), "RULE_FAST");
+	}
+
+	private boolean looksLikeHighFrequencyVehicleCommand(String message) {
+		String normalized = Normalizer.normalize(message, Normalizer.Form.NFKC)
+				.replaceAll("\\s+", "");
+		return List.of(
+				"空调",
+				"温度",
+				"再高",
+				"再低",
+				"风速",
+				"风量",
+				"座椅通风",
+				"车窗",
+				"氛围灯",
+				"音量",
+				"静音",
+				"车门",
+				"锁车",
+				"解锁",
+				"除湿",
+				"制冷",
+				"制热",
+				"加湿",
+				"净化"
+		).stream().anyMatch(normalized::contains);
 	}
 
 	private AssistantTurnResponse executePlan(

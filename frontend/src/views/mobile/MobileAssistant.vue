@@ -77,6 +77,7 @@ function interpreterLabel(source: string) {
   return (
     {
       RULE_BASED: "规则解析",
+      RULE_FAST: "高频快路径",
       LLM: "模型解析",
       DEEPSEEK: "DeepSeek",
       DEEPSEEK_TOOL_CALL: "DeepSeek 工具调用",

@@ -126,6 +126,7 @@ export interface AssistantTurnResponse {
   spokenText: string;
   interpreter:
     | "RULE_BASED"
+    | "RULE_FAST"
     | "LLM"
     | "DEEPSEEK"
     | "DEEPSEEK_TOOL_CALL"

@@ -21,16 +21,11 @@ import tools.jackson.databind.ObjectMapper;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Service
 public class CrossDomainOrchestrator {
 
 	private static final String VEHICLE_ID = "CAR-001";
-	private static final Pattern TEMPERATURE = Pattern.compile(
-			"(?:空调|温度).{0,8}?(\\d{1,2})\\s*(?:度|℃)"
-	);
 	private static final List<String> MUSIC_START_MARKERS = List.of(
 			"播放音乐",
 			"放点音乐",
@@ -80,14 +75,18 @@ public class CrossDomainOrchestrator {
 
 	public DomainOutcome route(InterpretationContext context) {
 		String message = normalize(context.message());
-		boolean weatherRequested = message.contains("天气");
+		boolean weatherRequested = message.contains("天气")
+				|| message.contains("下雨")
+				|| message.contains("下雪")
+				|| message.contains("气温");
 		boolean restaurantRequested = message.contains("餐厅")
 				|| message.contains("吃饭")
 				|| message.contains("美食")
 				|| message.contains("附近吃");
 		boolean musicRequested = hasAny(message, MUSIC_START_MARKERS)
 				|| hasAny(message, MUSIC_STOP_MARKERS)
-				|| hasAny(message, MUSIC_SWITCH_MARKERS);
+				|| hasAny(message, MUSIC_SWITCH_MARKERS)
+				|| musicService.matchesCatalog(message);
 		boolean conditionalWeather = (message.contains("如果")
 				|| message.contains("要是"))
 				&& message.contains("下雨");
@@ -149,7 +148,9 @@ public class CrossDomainOrchestrator {
 
 		if (musicRequested) {
 			boolean switching = hasAny(message, MUSIC_SWITCH_MARKERS);
+			boolean catalogSelection = musicService.matchesCatalog(message);
 			boolean playing = switching
+					|| catalogSelection
 					|| !hasAny(message, MUSIC_STOP_MARKERS);
 			MusicTrack track = switching
 					? musicService.nextDifferentArtist(currentArtist())
@@ -204,14 +205,25 @@ public class CrossDomainOrchestrator {
 		List<AgentAction> actions = new ArrayList<>();
 		List<DomainCard> cards = new ArrayList<>();
 		cards.add(weatherService.card(weather));
+		boolean requiresConfirmation = false;
 
 		if (conditionMatched) {
-			addConditionalActions(message, actions, cards);
+			requiresConfirmation = addConditionalActions(
+					extractThenClause(message),
+					context,
+					actions,
+					cards
+			);
 		}
 		else {
 			String elseClause = extractElseClause(message);
 			if (!elseClause.isBlank()) {
-				addConditionalActions(elseClause, actions, cards);
+				requiresConfirmation = addConditionalActions(
+						elseClause,
+						context,
+						actions,
+						cards
+				);
 			}
 		}
 
@@ -228,12 +240,13 @@ public class CrossDomainOrchestrator {
 				spokenText,
 				actions,
 				cards,
-				false
+				requiresConfirmation
 		);
 	}
 
-	private void addConditionalActions(
+	private boolean addConditionalActions(
 			String clause,
+			InterpretationContext context,
 			List<AgentAction> actions,
 			List<DomainCard> cards
 	) {
@@ -252,33 +265,18 @@ public class CrossDomainOrchestrator {
 			cards.add(musicService.card(track, true));
 		}
 
-		if (clause.contains("除湿")) {
-			actions.add(climateModeAction("DRY"));
-		}
-		else if (clause.contains("制冷")) {
-			actions.add(climateModeAction("COOL"));
-		}
-		else if (clause.contains("制热")) {
-			actions.add(climateModeAction("HEAT"));
-		}
-
-		if (clause.contains("打开空调") || clause.contains("开启空调")) {
-			actions.add(climatePowerAction(true));
-		}
-		else if (clause.contains("关闭空调") || clause.contains("关掉空调")) {
-			actions.add(climatePowerAction(false));
-		}
-
-		Matcher temperature = TEMPERATURE.matcher(clause);
-		if (temperature.find()) {
-			actions.add(new AgentAction(
-					"set_climate_temperature",
-					objectMapper.createObjectNode().put(
-							"temperature",
-							Integer.parseInt(temperature.group(1))
-					)
-			));
-		}
+		AgentIntent branchIntent = ruleInterpreter.interpret(
+				new InterpretationContext(
+						clause,
+						context.currentTemperature(),
+						context.recentMessages(),
+						null,
+						null,
+						context.memory()
+				)
+		).intent();
+		actions.addAll(ruleActions(branchIntent));
+		return branchIntent.type() == AgentIntentType.PROPOSE_VEHICLE_ACTIONS;
 	}
 
 	private List<AgentAction> ruleActions(AgentIntent intent) {
@@ -306,20 +304,6 @@ public class CrossDomainOrchestrator {
 		return audio.artist();
 	}
 
-	private AgentAction climateModeAction(String mode) {
-		return new AgentAction(
-				"set_climate_mode",
-				objectMapper.createObjectNode().put("mode", mode)
-		);
-	}
-
-	private AgentAction climatePowerAction(boolean power) {
-		return new AgentAction(
-				"set_climate_power",
-				objectMapper.createObjectNode().put("power", power)
-		);
-	}
-
 	private String weatherReply(WeatherResult weather) {
 		return weather.city() + weather.dateLabel() + weather.condition()
 				+ "，" + weather.lowCelsius() + "到"
@@ -334,6 +318,27 @@ public class CrossDomainOrchestrator {
 			}
 		}
 		return "";
+	}
+
+	private String extractThenClause(String message) {
+		int conditionalStart = message.contains("如果")
+				? message.indexOf("如果")
+				: message.indexOf("要是");
+		if (conditionalStart < 0) {
+			return message;
+		}
+		int thenIndex = message.indexOf("就", conditionalStart + 2);
+		if (thenIndex < 0) {
+			return message;
+		}
+		int elseIndex = message.length();
+		for (String marker : List.of("否则", "不然")) {
+			int candidate = message.indexOf(marker, thenIndex + 1);
+			if (candidate >= 0) {
+				elseIndex = Math.min(elseIndex, candidate);
+			}
+		}
+		return message.substring(thenIndex + 1, elseIndex);
 	}
 
 	private String describeConditionalActions(List<AgentAction> actions) {

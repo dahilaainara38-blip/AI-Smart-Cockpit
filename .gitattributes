@@ -1,2 +1,5 @@
 /mvnw text eol=lf
 *.cmd text eol=crlf
+*.pdf binary
+*.docx binary
+*.zip binary

@@ -10,6 +10,7 @@ export interface AssistantMessage {
   toolName?: string;
   interpreter?:
     | "RULE_BASED"
+    | "RULE_FAST"
     | "LLM"
     | "DEEPSEEK"
     | "DEEPSEEK_TOOL_CALL"
@@ -30,6 +31,7 @@ export const useAssistantStore = defineStore("assistant", () => {
   const error = ref("");
   const interpreter = ref<
     | "RULE_BASED"
+    | "RULE_FAST"
     | "LLM"
     | "DEEPSEEK"
     | "DEEPSEEK_TOOL_CALL"

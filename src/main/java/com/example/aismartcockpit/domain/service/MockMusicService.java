@@ -29,6 +29,15 @@ public class MockMusicService {
 						: TRACKS.get(0));
 	}
 
+	public boolean matchesCatalog(String query) {
+		if (query == null || query.isBlank()) {
+			return false;
+		}
+		return TRACKS.stream().anyMatch(track ->
+				query.contains(track.title()) || query.contains(track.artist())
+		);
+	}
+
 	public MusicTrack nextDifferentArtist(String currentArtist) {
 		if (currentArtist == null || currentArtist.isBlank()) {
 			return TRACKS.get(0);

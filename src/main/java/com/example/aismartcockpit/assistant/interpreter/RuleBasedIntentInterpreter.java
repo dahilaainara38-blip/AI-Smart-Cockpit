@@ -10,6 +10,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -20,7 +21,7 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 			"(?:空调|温度)?.{0,8}?(\\d{1,2})\\s*(?:度|℃)"
 	);
 	private static final Pattern SEAT_VENTILATION = Pattern.compile(
-			"(?:座椅通风|通风).{0,6}?([0-3一二三])"
+			"(?:座椅通风|通风).{0,6}?([0-3一二两三])"
 	);
 	private static final Pattern CLIMATE_POWER_ON = Pattern.compile(
 			"(?:打开|开启)空调|空调(?:打开|开启)"
@@ -35,7 +36,21 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 			"音量.{0,8}?(\\d{1,3})"
 	);
 	private static final Pattern FAN_LEVEL = Pattern.compile(
-			"(?:风速|风量).{0,8}?([0-5一二三四五])"
+			"(?:风速|风量).{0,8}?([0-5一二两三四五])"
+	);
+	private static final Pattern RELATIVE_TEMPERATURE = Pattern.compile(
+			"(?:再)?(?:调)?(高|低)([一两二三四五\\d])度"
+	);
+	private static final Map<String, String> AMBIENT_COLORS = Map.ofEntries(
+			Map.entry("蓝色", "#4A90E2"),
+			Map.entry("冰川青", "#83C7C1"),
+			Map.entry("青色", "#83C7C1"),
+			Map.entry("暖铜", "#DC955D"),
+			Map.entry("橙色", "#DC955D"),
+			Map.entry("红色", "#D65C5C"),
+			Map.entry("绿色", "#65B889"),
+			Map.entry("紫色", "#A886D8"),
+			Map.entry("白色", "#E8EFEA")
 	);
 
 	private final ObjectMapper objectMapper;
@@ -56,10 +71,18 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 					Integer.parseInt(matcher.group(1))
 			));
 		}
-		else if (normalized.contains("调低") || normalized.contains("降低")) {
+		else if ((matcher = RELATIVE_TEMPERATURE.matcher(normalized)).find()) {
+			int delta = level(matcher.group(2));
+			actions.add(climateRelativeTemperature(
+					"高".equals(matcher.group(1)) ? delta : -delta
+			));
+		}
+		else if ((normalized.contains("温度") || normalized.contains("空调"))
+				&& (normalized.contains("调低") || normalized.contains("降低"))) {
 			actions.add(climateRelativeTemperature(-1));
 		}
-		else if (normalized.contains("调高") || normalized.contains("升高")) {
+		else if ((normalized.contains("温度") || normalized.contains("空调"))
+				&& (normalized.contains("调高") || normalized.contains("升高"))) {
 			actions.add(climateRelativeTemperature(1));
 		}
 
@@ -80,21 +103,43 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 		}
 
 		Matcher windowMatcher = WINDOW_PERCENT.matcher(normalized);
+		String requestedWindow = requestedWindow(normalized);
 		if (windowMatcher.find()) {
-			actions.add(windowPosition(Integer.parseInt(windowMatcher.group(1))));
+			actions.add(windowPosition(
+					requestedWindow,
+					Integer.parseInt(windowMatcher.group(1))
+			));
+		}
+		else if (!requestedWindow.equals("ALL")
+				&& (normalized.contains("打开") || normalized.contains("开启"))) {
+			actions.add(windowPosition(requestedWindow, 100));
+		}
+		else if (!requestedWindow.equals("ALL")
+				&& (normalized.contains("关闭")
+						|| normalized.contains("关掉")
+						|| normalized.contains("关上"))) {
+			actions.add(windowPosition(requestedWindow, 0));
 		}
 		else if (normalized.contains("打开车窗") || normalized.contains("开启车窗")) {
-			actions.add(windowPosition(100));
+			actions.add(windowPosition("ALL", 100));
 		}
 		else if (normalized.contains("关闭车窗") || normalized.contains("关上车窗")) {
-			actions.add(windowPosition(0));
+			actions.add(windowPosition("ALL", 0));
 		}
 
-		if (normalized.contains("打开氛围灯") || normalized.contains("开启氛围灯")) {
-			actions.add(ambientLight(true));
-		}
-		else if (normalized.contains("关闭氛围灯") || normalized.contains("关掉氛围灯")) {
+		String ambientColor = normalized.contains("氛围灯")
+				? requestedAmbientColor(normalized)
+				: null;
+		if (normalized.contains("关闭氛围灯")
+				|| normalized.contains("关掉氛围灯")) {
 			actions.add(ambientLight(false));
+		}
+		else if (ambientColor != null) {
+			actions.add(ambientLightColor(ambientColor));
+		}
+		else if (normalized.contains("打开氛围灯")
+				|| normalized.contains("开启氛围灯")) {
+			actions.add(ambientLight(true));
 		}
 
 		if (normalized.contains("除湿")) {
@@ -166,6 +211,13 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 					climateRelativeTemperature(1)
 			)));
 		}
+		if (normalized.contains("有点闷")
+				|| normalized.contains("太闷")
+				|| normalized.contains("空气不流通")) {
+			return result(AgentIntent.proposeActions(List.of(
+					climateMode("FAN")
+			)));
+		}
 		if (normalized.matches(".*(?:嗓子|喉咙).{0,4}干.*")) {
 			return result(AgentIntent.proposeActions(List.of(
 					airCare("HUMIDIFY")
@@ -202,11 +254,11 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 		);
 	}
 
-	private AgentAction windowPosition(int percent) {
+	private AgentAction windowPosition(String position, int percent) {
 		return new AgentAction(
 				"set_window_position",
 				objectMapper.createObjectNode()
-						.put("position", "ALL")
+						.put("position", position)
 						.put("percent", percent)
 		);
 	}
@@ -215,6 +267,15 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 		return new AgentAction(
 				"set_ambient_light",
 				objectMapper.createObjectNode().put("power", power)
+		);
+	}
+
+	private AgentAction ambientLightColor(String color) {
+		return new AgentAction(
+				"set_ambient_light",
+				objectMapper.createObjectNode()
+						.put("power", true)
+						.put("color", color)
 		);
 	}
 
@@ -275,11 +336,40 @@ public class RuleBasedIntentInterpreter implements IntentInterpreter {
 		return switch (value) {
 			case "一" -> 1;
 			case "二" -> 2;
+			case "两" -> 2;
 			case "三" -> 3;
 			case "四" -> 4;
 			case "五" -> 5;
 			default -> Integer.parseInt(value);
 		};
+	}
+
+	private String requestedWindow(String message) {
+		if (!message.contains("车窗")) {
+			return "ALL";
+		}
+		if (message.contains("左前") || message.contains("主驾")) {
+			return "FRONT_LEFT";
+		}
+		if (message.contains("右前") || message.contains("副驾")) {
+			return "FRONT_RIGHT";
+		}
+		if (message.contains("左后")) {
+			return "REAR_LEFT";
+		}
+		if (message.contains("右后")) {
+			return "REAR_RIGHT";
+		}
+		return "ALL";
+	}
+
+	private String requestedAmbientColor(String message) {
+		for (Map.Entry<String, String> entry : AMBIENT_COLORS.entrySet()) {
+			if (message.contains(entry.getKey())) {
+				return entry.getValue();
+			}
+		}
+		return null;
 	}
 
 	private InterpretationResult result(AgentIntent intent) {

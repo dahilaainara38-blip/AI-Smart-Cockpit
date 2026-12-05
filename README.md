@@ -49,6 +49,9 @@ V1.0 要打通一条可复现的三端业务闭环：
 - 跨域 Mock 能力：天气、音乐、音量和附近餐厅，支持 Java 条件分支和同页结果卡片。
 - 多轮与长期记忆：最近 10 轮完整会话、滚动摘要、最近操作、界面指代、长期偏好和手机端记忆管理。
 - 扩展车控：风速 0～5 档、按当前歌手切换 Mock 音乐，以及确认后开启空气加湿。
+- A3 高频快路径：明确车控使用 `RULE_FAST`，保留审计、状态同步和操作记忆。
+- A5 界面指代：支持序号、价格、评分和距离引用。
+- L2 评测入口：`make eval-a1`、`make eval-a2`、`make eval-a3`。
 
 尚未开始：
 
@@ -105,6 +108,26 @@ AI-Smart-Cockpit/
 cp .env.example .env
 ```
 
+一键启动全部开发服务：
+
+```bash
+make up
+```
+
+启动完成后访问：
+
+```text
+座舱端：http://127.0.0.1:5173/cockpit
+手机端：http://127.0.0.1:5173/mobile
+后端健康检查：http://127.0.0.1:8080/api/v1/health
+```
+
+停止开发服务：
+
+```bash
+make down
+```
+
 启动 MySQL：
 
 ```bash
@@ -155,6 +178,27 @@ EVAL_CASES=eval/cases/failures.json make eval
 ```bash
 make eval-memory-30
 ```
+
+能力专项评测：
+
+```bash
+make eval-a1
+make eval-a2
+make eval-a3
+```
+
+- `eval-a1`：10 条短期记忆、界面指代和操作回忆。
+- `eval-a2`：50 条工具选择与实际调用统计。
+- `eval-a3`：高频车控快路径、LLM 0 次、延迟和后续记忆衔接。
+
+制作比赛提交包：
+
+```bash
+make package
+```
+
+提交包写入 `dist/AI-Smart-Cockpit.zip`，自动排除真实 `.env`、依赖目录、
+构建产物、测试证据和 Git 数据，并检查不超过 200MB。
 
 检查服务：
 
@@ -275,6 +319,9 @@ LLM_MODEL=deepseek-flash
 - [versions.md](versions.md)：逐模块来源、人工审核边界、变更原因和放弃方案。
 - [测试用例-真实场景.md](docs/测试用例-真实场景.md)：打字、语音、跨域、记忆、异常和性能场景清单。
 - [测试执行结果-真实场景.md](docs/测试执行结果-真实场景.md)：201 个场景的逐项执行结论与人工验收清单。
+- [L2能力评测.md](docs/L2能力评测.md)：A1/A2/A3/A5 的运行 ID、指标和剩余边界。
+- [技术报告 PDF](output/pdf/AI-Smart-Cockpit-技术报告.pdf)：6 页技术报告。
+- [演示视频脚本](docs/演示视频脚本.md)：3 分钟录制顺序与旁白。
 
 ## 协作约定
 

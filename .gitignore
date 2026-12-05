@@ -14,8 +14,10 @@ target/
 frontend/node_modules/
 frontend/dist/
 .hallmark/
-artifacts/eval/
-artifacts/test-audit/
+artifacts/
+tmp/
+.dev/
+.submission/
 __pycache__/
 *.pyc
 
