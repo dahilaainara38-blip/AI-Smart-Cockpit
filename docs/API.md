@@ -207,6 +207,9 @@ case the response reports `RULE_BASED`.
 
 For dynamic inspection requests, `interpreter` can also be:
 
+- `DEEPSEEK_CONVERSATION`: a contextual advice or follow-up question was answered
+  by DeepSeek before generic domain routing. The role and tone come from
+  `ASSISTANT_PERSONA_PROMPT`; backend safety rules are always appended.
 - `DEEPSEEK_TOOL_CALL`: read-only Spring AI tools were called before planning.
 - `DEEPSEEK_DYNAMIC`: dynamic planning completed without a read-only tool call.
 - `DEEPSEEK_TOOL_CONFIRMATION`: Spring AI paused write tool calls before execution.
@@ -214,6 +217,11 @@ For dynamic inspection requests, `interpreter` can also be:
   without asking the language model to control the vehicle.
 - `MEMORY_SERVICE`: Java retrieved or updated session/long-term memory without
   asking the model to execute a vehicle action.
+
+Context-dependent requests such as “根据这个天气，你有什么建议？” use
+`DEEPSEEK_CONVERSATION`. The response may recommend a setting but cannot execute it;
+an actual vehicle change still requires an explicit command and the normal Java
+validation and confirmation flow.
 
 Assistant context keeps the latest 10 conversation turns. Older turns are folded
 into a bounded structured summary. Working memory also tracks current card

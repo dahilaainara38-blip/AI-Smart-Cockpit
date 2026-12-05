@@ -1,6 +1,7 @@
 package com.example.aismartcockpit.assistant.service;
 
 import com.example.aismartcockpit.assistant.agent.AgentRequestRouter;
+import com.example.aismartcockpit.assistant.agent.ConversationAdvisor;
 import com.example.aismartcockpit.assistant.agent.DynamicVehicleInspectionAgent;
 import com.example.aismartcockpit.assistant.entity.AssistantMessageEntity;
 import com.example.aismartcockpit.assistant.entity.AssistantSessionContextEntity;
@@ -79,6 +80,7 @@ public class AssistantService {
 	private final MemoryContextBuilder memoryContextBuilder;
 	private final SessionSummaryService sessionSummaryService;
 	private final AgentRequestRouter requestRouter;
+	private final ObjectProvider<ConversationAdvisor> conversationAdvisorProvider;
 	private final ObjectProvider<DynamicVehicleInspectionAgent> dynamicAgentProvider;
 	private final VehicleControlService vehicleControlService;
 	private final VehicleToolRegistry toolRegistry;
@@ -96,6 +98,7 @@ public class AssistantService {
 			MemoryContextBuilder memoryContextBuilder,
 			SessionSummaryService sessionSummaryService,
 			AgentRequestRouter requestRouter,
+			ObjectProvider<ConversationAdvisor> conversationAdvisorProvider,
 			ObjectProvider<DynamicVehicleInspectionAgent> dynamicAgentProvider,
 			VehicleControlService vehicleControlService,
 			VehicleToolRegistry toolRegistry,
@@ -112,6 +115,7 @@ public class AssistantService {
 		this.memoryContextBuilder = memoryContextBuilder;
 		this.sessionSummaryService = sessionSummaryService;
 		this.requestRouter = requestRouter;
+		this.conversationAdvisorProvider = conversationAdvisorProvider;
 		this.dynamicAgentProvider = dynamicAgentProvider;
 		this.vehicleControlService = vehicleControlService;
 		this.toolRegistry = toolRegistry;
@@ -226,6 +230,32 @@ public class AssistantService {
 				readPendingParameters(context.getPendingParametersJson()),
 				memoryContext
 		);
+		if (!requestRouter.requiresDynamicInspection(message)
+				&& requestRouter.prefersConversationalModel(message)) {
+			ConversationAdvisor advisor = conversationAdvisorProvider.getIfAvailable();
+			if (advisor != null) {
+				try {
+					String reply = advisor.answer(interpretationContext);
+					return finishTurn(
+							session,
+							context,
+							reply,
+							"DEEPSEEK_CONVERSATION",
+							AgentIntent.conversation(),
+							null,
+							null,
+							List.of()
+					);
+				}
+				catch (RuntimeException exception) {
+					log.warn(
+							"DeepSeek conversation failed; falling back to "
+									+ "structured domain routing",
+							exception
+					);
+				}
+			}
+		}
 		DomainOutcome domainOutcome =
 				crossDomainOrchestrator.route(interpretationContext);
 		if (domainOutcome.handled()) {

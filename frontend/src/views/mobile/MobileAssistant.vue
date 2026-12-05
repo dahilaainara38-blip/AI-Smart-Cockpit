@@ -17,7 +17,6 @@ const {
   sessionState,
 } = storeToRefs(assistantStore);
 const input = ref("");
-const inputWasVoice = ref(false);
 const conversation = ref<HTMLElement>();
 
 const SUGGESTIONS = ["看看天气并除湿", "把音量调到30", "帮我找附近的餐厅"];
@@ -36,9 +35,7 @@ async function submitMessage(text = input.value) {
   if (pending.value) {
     return;
   }
-  const shouldSpeakReply = inputWasVoice.value && text === input.value;
   input.value = "";
-  inputWasVoice.value = false;
   const response = await assistantStore.send(text);
   if (response) {
     const completedCommand = [...response.commands]
@@ -47,9 +44,7 @@ async function submitMessage(text = input.value) {
     if (completedCommand) {
       vehicleStore.acceptCommand(completedCommand);
     }
-    if (shouldSpeakReply) {
-      void voiceStore.speak(response.spokenText || response.reply);
-    }
+    void voiceStore.speak(response.spokenText || response.reply);
   }
   await nextTick();
   conversation.value?.scrollTo({
@@ -60,17 +55,11 @@ async function submitMessage(text = input.value) {
 
 function acceptVoiceTranscript(transcript: string) {
   input.value = transcript;
-  inputWasVoice.value = true;
   void nextTick().then(() => submitMessage());
 }
 
 function acceptVoicePartial(transcript: string) {
   input.value = transcript;
-  inputWasVoice.value = true;
-}
-
-function markTypedInput() {
-  inputWasVoice.value = false;
 }
 
 function interpreterLabel(source: string) {
@@ -82,6 +71,7 @@ function interpreterLabel(source: string) {
       DEEPSEEK: "DeepSeek",
       DEEPSEEK_TOOL_CALL: "DeepSeek 工具调用",
       DEEPSEEK_DYNAMIC: "DeepSeek 动态规划",
+      DEEPSEEK_CONVERSATION: "DeepSeek 对话建议",
       DEEPSEEK_TOOL_CONFIRMATION: "等待确认",
       CONFIRMATION: "确认执行",
       DOMAIN_WORKFLOW: "跨域工作流",
@@ -210,7 +200,6 @@ function cardTypeLabel(type: string) {
           autocomplete="off"
           placeholder="例如：我有点热"
           :disabled="pending"
-          @input="markTypedInput"
         />
         <VoiceMicButton
           :disabled="pending"

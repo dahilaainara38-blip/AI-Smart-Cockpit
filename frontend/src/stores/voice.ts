@@ -160,14 +160,23 @@ export const useVoiceStore = defineStore("voice", () => {
         ? `data:${response.format};base64,${response.audioBase64}`
         : response.audioUrl;
       if (audioSource) {
-        await playAudio(audioSource);
+        try {
+          await playAudio(audioSource);
+        } catch {
+          playBrowserSpeech(normalized);
+        }
       }
       else {
         playBrowserSpeech(normalized);
       }
     } catch (requestError) {
-      speaking.value = false;
-      error.value = readError(requestError, "语音播报失败");
+      if ("speechSynthesis" in window) {
+        playBrowserSpeech(normalized);
+      }
+      else {
+        speaking.value = false;
+        error.value = readError(requestError, "语音播报失败");
+      }
     }
   }
 
@@ -278,6 +287,7 @@ export const useVoiceStore = defineStore("voice", () => {
       error.value = "占位 TTS 未返回音频，当前浏览器也不支持本地播报";
       return;
     }
+    speaking.value = true;
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = "zh-CN";
     utterance.rate = 1;

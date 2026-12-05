@@ -19,7 +19,6 @@ const {
 
 const now = ref(new Date());
 const input = ref("");
-const inputWasVoice = ref(false);
 const messagePanel = ref<HTMLElement>();
 let timer: number | undefined;
 
@@ -45,14 +44,12 @@ onBeforeUnmount(() => {
 
 async function submitMessage() {
   const text = input.value;
-  const shouldSpeakReply = inputWasVoice.value;
   input.value = "";
-  inputWasVoice.value = false;
   const response = await assistantStore.send(text);
   if (response?.command?.status === "SUCCEEDED") {
     vehicleStore.acceptCommand(response.command);
   }
-  if (response && shouldSpeakReply) {
+  if (response) {
     void voiceStore.speak(response.spokenText || response.reply);
   }
   await nextTick();
@@ -64,17 +61,11 @@ async function submitMessage() {
 
 function acceptVoiceTranscript(transcript: string) {
   input.value = transcript;
-  inputWasVoice.value = true;
   void nextTick().then(() => submitMessage());
 }
 
 function acceptVoicePartial(transcript: string) {
   input.value = transcript;
-  inputWasVoice.value = true;
-}
-
-function markTypedInput() {
-  inputWasVoice.value = false;
 }
 
 function interpreterLabel(source: string) {
@@ -86,6 +77,7 @@ function interpreterLabel(source: string) {
       DEEPSEEK: "DeepSeek",
       DEEPSEEK_TOOL_CALL: "DeepSeek 工具调用",
       DEEPSEEK_DYNAMIC: "DeepSeek 动态规划",
+      DEEPSEEK_CONVERSATION: "DeepSeek 对话建议",
       DEEPSEEK_TOOL_CONFIRMATION: "等待确认",
       CONFIRMATION: "确认执行",
       DOMAIN_WORKFLOW: "跨域工作流",
@@ -194,7 +186,6 @@ function cardTypeLabel(type: string) {
           maxlength="500"
           autocomplete="off"
           placeholder="例如：看看天气，下雨就开除湿"
-          @input="markTypedInput"
         />
         <VoiceMicButton
           :disabled="pending"

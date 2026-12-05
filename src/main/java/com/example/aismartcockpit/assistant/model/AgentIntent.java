@@ -81,6 +81,15 @@ public record AgentIntent(
 		);
 	}
 
+	public static AgentIntent conversation() {
+		return new AgentIntent(
+				AgentIntentType.CONVERSATION,
+				null,
+				null,
+				List.of()
+		);
+	}
+
 	public static AgentIntent unsupported() {
 		return new AgentIntent(
 				AgentIntentType.UNSUPPORTED,

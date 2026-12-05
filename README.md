@@ -37,12 +37,14 @@ V1.0 要打通一条可复现的三端业务闭环：
 - 座舱文字输入、受控意图解释、白名单温度工具调用和会话消息持久化。
 - 两分钟有效的多轮待确认动作、确定性确认/取消和会话隔离。
 - DeepSeek 单句多动作计划与 Java Workflow，支持空调温度和座椅通风独立指令。
+- DeepSeek 上下文建议优先：天气建议和追问先交给模型，再进入确定性域路由。
+- 系统提示词支持配置座舱助手角色与语气，安全约束由后端固定追加。
 - CABIN 手动控制与 Agent 工具覆盖车窗、氛围灯和车门锁。
 - 第一阶段动态 Agent：Request Router + Spring AI 只读 Tool Calling + Java 写操作审核。
 - 第二阶段写工具确认：Spring AI 暂停写 Tool Call，数据库保存动作计划，用户许可后由 Java Workflow 执行。
 - WebSocket 多端实时状态同步：事务提交后广播、断线重连、事件去重和版本防回退。
 - 手机移动端首版：车辆首页、空调/座椅/车窗/氛围灯/门锁远程控制和移动版 AI 助手。
-- 语音交互首版：16k WAV 浏览器录音、ASR/TTS Provider、语音转写复核和回复播报。
+- 语音交互首版：16k WAV 浏览器录音、ASR/TTS Provider、语音转写复核，以及所有助手回复自动播报。
 - 阿里云智能语音交互：AccessKey 获取并缓存 Token、短语音识别和语音合成。
 - 实时语音控制：浏览器 PCM 流、阿里云实时 ASR、中间结果、VAD 自动断句和语音打断播报。
 - 评测适配层：统一评测入口、真实 token/messages、有序工具调用、故障注入和 CSV/SVG 证据导出。
@@ -270,6 +272,7 @@ LLM_PROVIDER
 LLM_API_KEY
 LLM_BASE_URL
 LLM_MODEL
+ASSISTANT_PERSONA_PROMPT
 
 ASR_PROVIDER
 ASR_API_KEY
@@ -292,6 +295,17 @@ LLM_MODEL=deepseek-flash
 3. 重启后端。
 
 未配置密钥时，`SPRING_AI_CHAT_MODEL` 必须保持 `none`，系统继续使用规则解释器。
+
+对话角色和语气通过 `ASSISTANT_PERSONA_PROMPT` 配置。默认角色为“小舱”，
+语气沉稳、可靠、亲切，先给结论再给可执行建议：
+
+```text
+ASSISTANT_PERSONA_PROMPT=你是“小舱”，一位沉稳、可靠、亲切的智能座舱助手。说话自然简洁，先给结论，再给一到两条可执行建议；语气温和专业，不卖萌，不使用夸张营销表达。
+```
+
+该提示词用于 `DEEPSEEK_CONVERSATION` 建议回复。后端会在角色设定后固定追加安全
+规则，要求模型不得执行车辆操作或声称已经执行。确定性车控结果、确认提示和错误
+提示仍由 Java 模板生成。修改 `.env` 后重启后端即可生效。
 
 多轮示例：
 

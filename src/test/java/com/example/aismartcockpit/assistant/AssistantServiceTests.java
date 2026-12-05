@@ -2,7 +2,9 @@ package com.example.aismartcockpit.assistant;
 
 import com.example.aismartcockpit.assistant.model.AssistantTurnResponse;
 import com.example.aismartcockpit.assistant.model.Confirmation;
+import com.example.aismartcockpit.assistant.agent.ConversationAdvisor;
 import com.example.aismartcockpit.assistant.interpreter.ConfirmationInterpreter;
+import com.example.aismartcockpit.assistant.model.AgentIntentType;
 import com.example.aismartcockpit.assistant.repository.AssistantSessionContextRepository;
 import com.example.aismartcockpit.assistant.service.AssistantService;
 import com.example.aismartcockpit.command.model.CommandStatus;
@@ -11,12 +13,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlConfig;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
 
 import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest
 @Transactional
@@ -34,6 +39,9 @@ class AssistantServiceTests {
 
 	@Autowired
 	private ConfirmationInterpreter confirmationInterpreter;
+
+	@MockitoBean
+	private ConversationAdvisor conversationAdvisor;
 
 	@Test
 	void naturalLanguageTemperatureRequestCallsVehicleTool() {
@@ -140,6 +148,26 @@ class AssistantServiceTests {
 		assertThat(response.cards()).extracting("type")
 				.containsExactly("WEATHER");
 		assertThat(response.reply()).contains("北京");
+	}
+
+	@Test
+	void contextualWeatherAdviceUsesDeepSeekBeforeDomainWorkflow() {
+		when(conversationAdvisor.answer(any()))
+				.thenReturn("明天下雨，建议带伞，并在上车后考虑开启空调除湿。");
+
+		AssistantTurnResponse response = assistantService.handleTurn(
+				"根据这个天气，你有什么建议？",
+				null,
+				"weather-advice"
+		);
+
+		assertThat(response.interpreter())
+				.isEqualTo("DEEPSEEK_CONVERSATION");
+		assertThat(response.intent().type())
+				.isEqualTo(AgentIntentType.CONVERSATION);
+		assertThat(response.reply()).contains("带伞", "除湿");
+		assertThat(response.command()).isNull();
+		assertThat(response.cards()).isEmpty();
 	}
 
 	@Test

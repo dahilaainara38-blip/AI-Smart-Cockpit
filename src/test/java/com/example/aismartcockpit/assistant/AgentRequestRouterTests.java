@@ -22,4 +22,25 @@ class AgentRequestRouterTests {
 				"把空调调到24度并打开座椅通风"
 		)).isFalse();
 	}
+
+	@Test
+	void prefersConversationForContextualAdvice() {
+		assertThat(router.prefersConversationalModel(
+				"根据这个天气，你有什么建议？"
+		)).isTrue();
+	}
+
+	@Test
+	void keepsPureDomainQueriesOnDomainWorkflow() {
+		assertThat(router.prefersConversationalModel(
+				"今天天气怎么样"
+		)).isFalse();
+	}
+
+	@Test
+	void routesIdentityQuestionsToConversationalModel() {
+		assertThat(router.prefersConversationalModel(
+				"你是谁，介绍一下你的角色和语气"
+		)).isTrue();
+	}
 }

@@ -28,6 +28,7 @@ Agent 可以提出行动计划，但不能决定用户身份、车辆权限和�
 Request Router
   ├── 触屏按钮 → Direct Vehicle Control，不调用模型
   ├── 明确高频车控 → RULE_FAST
+  ├── 上下文建议/追问 → DeepSeek Conversation
   └── 自然语言 → Single Agent
                        ↓
                 AgentDecision / TaskPlan
@@ -45,6 +46,7 @@ Request Router
 |---|---|
 | 把空调调到24度 | `RULE_FAST` 单工具结构化动作 |
 | 我有点热 | 模型提出动作，等待用户确认 |
+| 根据这个天气，你有什么建议 | DeepSeek 对话回答，不执行车辆动作 |
 | 调到24度并打开座椅通风 | 有序动作计划 + Java Workflow |
 | 看看天气，下雨就开除湿 | Mock 域查询 + Java 条件分支 + 车辆动作 |
 
@@ -166,6 +168,10 @@ Agent V2 第一阶段：
 - 单轮总工具调用上限为 3，单工具调用上限为 1。
 - 动态 Agent 只能提出写操作计划，写操作仍由 Java Workflow 执行。
 - 响应来源可区分 `DEEPSEEK_TOOL_CALL`、`DEEPSEEK_DYNAMIC` 和 `DEEPSEEK`。
+- “建议、怎么办、根据刚才/这个……”等上下文追问优先进入
+  `DEEPSEEK_CONVERSATION`，避免被普通天气查询规则提前截断。
+- `ASSISTANT_PERSONA_PROMPT` 控制模型的角色和语气；安全边界提示由后端在角色
+  提示词之后追加，不能被角色配置关闭。
 
 Agent V2 第二阶段：
 

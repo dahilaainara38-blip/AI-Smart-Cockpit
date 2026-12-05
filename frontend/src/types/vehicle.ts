@@ -114,6 +114,7 @@ export interface AgentIntent {
     | "PROPOSE_VEHICLE_ACTIONS"
     | "DOMAIN_QUERY"
     | "MEMORY_OPERATION"
+    | "CONVERSATION"
     | "UNSUPPORTED";
   targetTemperature: number | null;
   relativeDelta: number | null;
@@ -131,6 +132,7 @@ export interface AssistantTurnResponse {
     | "DEEPSEEK"
     | "DEEPSEEK_TOOL_CALL"
     | "DEEPSEEK_DYNAMIC"
+    | "DEEPSEEK_CONVERSATION"
     | "DEEPSEEK_TOOL_CONFIRMATION"
     | "CONFIRMATION"
     | "MEMORY_SERVICE";
