@@ -105,7 +105,12 @@ class AliyunSpeechProviderTests {
 			);
 			assertThat(requestBody)
 					.contains("\"appkey\":\"test-app-key\"")
-					.contains("\"format\":\"mp3\"");
+					.contains("\"format\":\"mp3\"")
+					.contains("\"voice\":\"siqi\"")
+					.contains("\"sample_rate\":24000")
+					.contains("\"volume\":55")
+					.contains("\"speech_rate\":-80")
+					.contains("\"pitch_rate\":-20");
 			exchange.getResponseHeaders().add("Content-Type", "audio/mpeg");
 			exchange.getResponseHeaders().add("X-NLS-RequestId", "tts-request-1");
 			exchange.sendResponseHeaders(200, synthesizedBytes.length);
@@ -119,9 +124,12 @@ class AliyunSpeechProviderTests {
 				objectMapper,
 				"test-app-key",
 				baseUrl,
-				"xiaoyun",
+				"siqi",
 				"mp3",
-				16000,
+				24000,
+				55,
+				-80,
+				-20,
 				HttpClient.newHttpClient()
 		);
 

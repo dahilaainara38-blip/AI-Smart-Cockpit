@@ -367,10 +367,18 @@ ALIYUN_NLS_APP_KEY=...
 ALIYUN_NLS_REGION=cn-shanghai
 ALIYUN_NLS_TOKEN_ENDPOINT=https://nls-meta.cn-shanghai.aliyuncs.com/
 ALIYUN_NLS_GATEWAY_URL=https://nls-gateway-cn-shanghai.aliyuncs.com
-ALIYUN_TTS_VOICE=xiaoyun
+ALIYUN_TTS_VOICE=siqi
 ALIYUN_TTS_FORMAT=mp3
-ALIYUN_SAMPLE_RATE=16000
+ALIYUN_SAMPLE_RATE=24000
+ALIYUN_TTS_VOLUME=55
+ALIYUN_TTS_SPEECH_RATE=-80
+ALIYUN_TTS_PITCH_RATE=-20
 ```
+
+Aliyun synthesizes `volume` in the range 0 to 100 and `speech_rate` /
+`pitch_rate` in the range -500 to 500. The default `siqi` profile uses a gentler
+24 kHz female voice, subtle lower pitch and a slightly slower speaking rate.
+Available voices depend on the Aliyun account and AppKey.
 
 Credentials are read only by the backend. Tokens and complete signed URLs must
 not be logged or returned to the browser.

@@ -57,6 +57,9 @@ public class AliyunSpeechProvider implements SpeechProvider {
 	private final String ttsVoice;
 	private final String ttsFormat;
 	private final int sampleRate;
+	private final int volume;
+	private final int speechRate;
+	private final int pitchRate;
 	private final HttpClient httpClient;
 
 	@Autowired
@@ -68,12 +71,18 @@ public class AliyunSpeechProvider implements SpeechProvider {
 					"${cockpit.speech.aliyun.gateway-url:"
 							+ "https://nls-gateway-cn-shanghai.aliyuncs.com}"
 			) String gatewayUrl,
-			@Value("${cockpit.speech.aliyun.tts-voice:xiaoyun}")
+			@Value("${cockpit.speech.aliyun.tts-voice:siqi}")
 			String ttsVoice,
 			@Value("${cockpit.speech.aliyun.tts-format:mp3}")
 			String ttsFormat,
-			@Value("${cockpit.speech.aliyun.sample-rate:16000}")
-			int sampleRate
+			@Value("${cockpit.speech.aliyun.sample-rate:24000}")
+			int sampleRate,
+			@Value("${cockpit.speech.aliyun.tts-volume:55}")
+			int volume,
+			@Value("${cockpit.speech.aliyun.speech-rate:-80}")
+			int speechRate,
+			@Value("${cockpit.speech.aliyun.pitch-rate:-20}")
+			int pitchRate
 	) {
 		this(
 				tokenService,
@@ -83,6 +92,9 @@ public class AliyunSpeechProvider implements SpeechProvider {
 				ttsVoice,
 				ttsFormat,
 				sampleRate,
+				volume,
+				speechRate,
+				pitchRate,
 				HttpClient.newBuilder()
 						.connectTimeout(Duration.ofSeconds(5))
 						.build()
@@ -97,6 +109,9 @@ public class AliyunSpeechProvider implements SpeechProvider {
 			String ttsVoice,
 			String ttsFormat,
 			int sampleRate,
+			int volume,
+			int speechRate,
+			int pitchRate,
 			HttpClient httpClient
 	) {
 		if (appKey == null || appKey.isBlank()) {
@@ -109,6 +124,19 @@ public class AliyunSpeechProvider implements SpeechProvider {
 					"ALIYUN_TTS_FORMAT must be mp3 or wav"
 			);
 		}
+		if (volume < 0 || volume > 100) {
+			throw new IllegalStateException("ALIYUN_TTS_VOLUME must be 0 to 100");
+		}
+		if (speechRate < -500 || speechRate > 500) {
+			throw new IllegalStateException(
+					"ALIYUN_TTS_SPEECH_RATE must be -500 to 500"
+			);
+		}
+		if (pitchRate < -500 || pitchRate > 500) {
+			throw new IllegalStateException(
+					"ALIYUN_TTS_PITCH_RATE must be -500 to 500"
+			);
+		}
 		this.tokenService = tokenService;
 		this.objectMapper = objectMapper;
 		this.appKey = appKey;
@@ -118,6 +146,9 @@ public class AliyunSpeechProvider implements SpeechProvider {
 		this.ttsVoice = ttsVoice;
 		this.ttsFormat = ttsFormat;
 		this.sampleRate = sampleRate;
+		this.volume = volume;
+		this.speechRate = speechRate;
+		this.pitchRate = pitchRate;
 		this.httpClient = httpClient;
 	}
 
@@ -212,6 +243,9 @@ public class AliyunSpeechProvider implements SpeechProvider {
 		body.put("format", ttsFormat);
 		body.put("voice", ttsVoice);
 		body.put("sample_rate", sampleRate);
+		body.put("volume", volume);
+		body.put("speech_rate", speechRate);
+		body.put("pitch_rate", pitchRate);
 
 		HttpRequest request = HttpRequest.newBuilder(
 						URI.create(gatewayUrl + "/stream/v1/tts")

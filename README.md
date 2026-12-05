@@ -307,6 +307,20 @@ ASSISTANT_PERSONA_PROMPT=你是“小舱”，一位沉稳、可靠、亲切的�
 规则，要求模型不得执行车辆操作或声称已经执行。确定性车控结果、确认提示和错误
 提示仍由 Java 模板生成。修改 `.env` 后重启后端即可生效。
 
+阿里云 TTS 音色和语气：
+
+```properties
+ALIYUN_TTS_VOICE=siqi
+ALIYUN_SAMPLE_RATE=24000
+ALIYUN_TTS_VOLUME=55
+ALIYUN_TTS_SPEECH_RATE=-80
+ALIYUN_TTS_PITCH_RATE=-20
+```
+
+`siqi` 是较柔和的标准女声；`ruoxi` 为温和女声，`sicheng` 为男声。
+`volume` 范围为 0～100，`speech_rate` 和 `pitch_rate` 范围为 -500～500。
+可用音色取决于阿里云账号和 AppKey，修改后需要重启后端。
+
 多轮示例：
 
 ```text
