@@ -148,7 +148,7 @@ MySQL 审计 + REST 状态 + WebSocket
       </div>
       <div class="card">
         <strong>0 次</strong>
-        <span>A3 明确高频车控的模型调用次数，实测 P95 32ms</span>
+        <span>A3 明确高频车控的模型调用次数，实测 P95 53ms</span>
       </div>
     </div>
     <div class="page-no">02</div>
@@ -164,7 +164,7 @@ MySQL 审计 + REST 状态 + WebSocket
       <tbody>
         <tr>
           <td>M1 输入与理解</td>
-          <td>DeepSeek 结构化意图与可配置角色提示词；规则降级；车控、天气、音乐、餐厅；支持热、冷、闷、嗓子干</td>
+          <td>DeepSeek 结构化意图、长尾对话兜底与角色提示词；规则降级；车控、天气、音乐、餐厅；支持热、冷、闷、嗓子干</td>
           <td class="pass">规则与服务测试通过</td>
         </tr>
         <tr>
@@ -189,13 +189,13 @@ MySQL 审计 + REST 状态 + WebSocket
         </tr>
         <tr>
           <td>M6 可观测与成本</td>
-          <td>messages、实际 token、LLM 次数、工具链、耗时、评估报告与变更记录</td>
+          <td>messages、实际 token、LLM 次数、工具链、耗时、异步影子语义审计、评估报告与变更记录</td>
           <td class="pass">30 轮平台期、A1-A3 报告</td>
         </tr>
       </tbody>
     </table>
     <p class="note">
-      81 项后端自动化测试全部通过。车辆状态以虚拟设备快照为唯一主数据；命令只有在设备
+      86 项后端自动化测试全部通过。车辆状态以虚拟设备快照为唯一主数据；命令只有在设备
       返回成功后才标记成功。
     </p>
     <div class="page-no">03</div>
@@ -222,7 +222,7 @@ MySQL 审计 + REST 状态 + WebSocket
         <tr>
           <td>A3 高频快出且不遗忘</td>
           <td class="pass">14/14</td>
-          <td>LLM 0 次；P95 32ms；后续操作可回忆</td>
+          <td>LLM 0 次；P95 53ms；后续操作可回忆</td>
         </tr>
         <tr>
           <td>A4 域扩展经济性</td>

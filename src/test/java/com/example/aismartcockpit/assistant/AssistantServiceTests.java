@@ -171,6 +171,23 @@ class AssistantServiceTests {
 	}
 
 	@Test
+	void unsupportedNaturalLanguageFallsBackToDeepSeekConversation() {
+		when(conversationAdvisor.answer(any()))
+				.thenReturn("你好，我是小舱。今天想先调整车内环境，还是查询出行信息？");
+
+		AssistantTurnResponse response = assistantService.handleTurn(
+				"你好。",
+				null,
+				"greeting-conversation"
+		);
+
+		assertThat(response.interpreter()).isEqualTo("DEEPSEEK_CONVERSATION");
+		assertThat(response.intent().type()).isEqualTo(AgentIntentType.CONVERSATION);
+		assertThat(response.reply()).contains("小舱");
+		assertThat(response.commands()).isEmpty();
+	}
+
+	@Test
 	void volumeRequestUpdatesAuditedVehicleState() {
 		AssistantTurnResponse response = assistantService.handleTurn(
 				"把音量调到30",

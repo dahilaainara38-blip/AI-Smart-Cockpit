@@ -385,6 +385,32 @@ public class AssistantService {
 			);
 		}
 
+		if (intent.type() == AgentIntentType.UNSUPPORTED) {
+			ConversationAdvisor advisor = conversationAdvisorProvider.getIfAvailable();
+			if (advisor != null) {
+				try {
+					String reply = advisor.answer(interpretationContext);
+					return finishTurn(
+							session,
+							context,
+							reply,
+							"DEEPSEEK_CONVERSATION",
+							AgentIntent.conversation(),
+							null,
+							null,
+							List.of()
+					);
+				}
+				catch (RuntimeException exception) {
+					log.warn(
+							"DeepSeek conversation fallback failed; "
+									+ "returning generic capability reply",
+							exception
+					);
+				}
+			}
+		}
+
 		return finishTurn(
 				session,
 				context,

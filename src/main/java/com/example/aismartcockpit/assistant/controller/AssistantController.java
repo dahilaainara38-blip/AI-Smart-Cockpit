@@ -1,5 +1,6 @@
 package com.example.aismartcockpit.assistant.controller;
 
+import com.example.aismartcockpit.assistant.audit.ShadowAuditService;
 import com.example.aismartcockpit.assistant.model.AssistantSessionResponse;
 import com.example.aismartcockpit.assistant.model.AssistantTurnRequest;
 import com.example.aismartcockpit.assistant.model.AssistantTurnResponse;
@@ -17,9 +18,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class AssistantController {
 
 	private final AssistantService assistantService;
+	private final ShadowAuditService shadowAuditService;
 
-	public AssistantController(AssistantService assistantService) {
+	public AssistantController(
+			AssistantService assistantService,
+			ShadowAuditService shadowAuditService
+	) {
 		this.assistantService = assistantService;
+		this.shadowAuditService = shadowAuditService;
 	}
 
 	@PostMapping("/sessions")
@@ -35,13 +41,15 @@ public class AssistantController {
 			@Valid @RequestBody AssistantTurnRequest request,
 			@RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey
 	) {
+		AssistantTurnResponse response = assistantService.handleTurn(
+				request.message(),
+				request.sessionId(),
+				idempotencyKey
+		);
+		shadowAuditService.schedule(request.message(), response);
 		return ApiResponse.ok(
 				"assistant turn processed",
-				assistantService.handleTurn(
-						request.message(),
-						request.sessionId(),
-						idempotencyKey
-				)
+				response
 		);
 	}
 }

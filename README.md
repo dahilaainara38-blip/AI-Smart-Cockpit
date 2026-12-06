@@ -39,6 +39,8 @@ V1.0 要打通一条可复现的三端业务闭环：
 - DeepSeek 单句多动作计划与 Java Workflow，支持空调温度和座椅通风独立指令。
 - DeepSeek 上下文建议优先：天气建议和追问先交给模型，再进入确定性域路由。
 - 系统提示词支持配置座舱助手角色与语气，安全约束由后端固定追加。
+- 长尾对话兜底和异步影子核对：普通问候、模糊需求进入对话模型；非快路径请求
+  在响应后由独立 Critic 写入语义匹配审计，不修改车辆或会话状态。
 - CABIN 手动控制与 Agent 工具覆盖车窗、氛围灯和车门锁。
 - 第一阶段动态 Agent：Request Router + Spring AI 只读 Tool Calling + Java 写操作审核。
 - 第二阶段写工具确认：Spring AI 暂停写 Tool Call，数据库保存动作计划，用户许可后由 Java Workflow 执行。
@@ -259,6 +261,7 @@ curl -X POST http://localhost:8080/api/v1/vehicles/CAR-001/commands \
 | GET | `/api/v1/vehicles/{id}/status` | 查询车辆实际状态 |
 | POST | `/api/v1/vehicles/{id}/commands` | 下发车辆控制指令 |
 | GET | `/api/v1/commands/{id}` | 查询指令状态和执行结果 |
+| GET | `/api/v1/assistant/audits` | 查看最近 50 条异步语义核对记录 |
 | WS | `/ws/v1/vehicles/{id}` | 订阅车辆指令和状态变更事件 |
 
 完整字段见 [API.md](docs/API.md)。
@@ -273,6 +276,9 @@ LLM_API_KEY
 LLM_BASE_URL
 LLM_MODEL
 ASSISTANT_PERSONA_PROMPT
+ASSISTANT_SHADOW_AUDIT_ENABLED
+ASSISTANT_SHADOW_AUDIT_SAMPLE_RATE
+ASSISTANT_SHADOW_AUDIT_SKIP_RULE_FAST
 
 ASR_PROVIDER
 ASR_API_KEY
@@ -306,6 +312,18 @@ ASSISTANT_PERSONA_PROMPT=你是“小舱”，一位沉稳、可靠、亲切的�
 该提示词用于 `DEEPSEEK_CONVERSATION` 建议回复。后端会在角色设定后固定追加安全
 规则，要求模型不得执行车辆操作或声称已经执行。确定性车控结果、确认提示和错误
 提示仍由 Java 模板生成。修改 `.env` 后重启后端即可生效。
+
+异步影子核对配置：
+
+```properties
+ASSISTANT_SHADOW_AUDIT_ENABLED=true
+ASSISTANT_SHADOW_AUDIT_SAMPLE_RATE=1.0
+ASSISTANT_SHADOW_AUDIT_SKIP_RULE_FAST=true
+```
+
+影子核对在用户响应返回后独立执行，只记录 `MATCH`、
+`POSSIBLE_MISMATCH`、`UNSAFE` 或 `UNCERTAIN` 结论，不调用车辆工具，也不修改
+待确认动作。默认跳过 `RULE_FAST`，保证 A3 高频快路径仍满足 LLM 0 次。
 
 阿里云 TTS 音色和语气：
 
@@ -371,7 +389,7 @@ ALIYUN_TTS_PITCH_RATE=-20
 - [问题与决策记录.md](问题与决策记录.md)：已知问题、技术决策、解决标准和验证证据。
 - [versions.md](versions.md)：逐模块来源、人工审核边界、变更原因和放弃方案。
 - [测试用例-真实场景.md](docs/测试用例-真实场景.md)：打字、语音、跨域、记忆、异常和性能场景清单。
-- [测试执行结果-真实场景.md](docs/测试执行结果-真实场景.md)：201 个场景的逐项执行结论与人工验收清单。
+- [测试执行结果-真实场景.md](docs/测试执行结果-真实场景.md)：205 个场景的逐项执行结论与人工验收清单。
 - [L2能力评测.md](docs/L2能力评测.md)：A1/A2/A3/A5 的运行 ID、指标和剩余边界。
 - [技术报告 PDF](output/pdf/AI-Smart-Cockpit-技术报告.pdf)：6 页技术报告。
 - [演示视频脚本](docs/演示视频脚本.md)：3 分钟录制顺序与旁白。

@@ -20,6 +20,11 @@ public class DeepSeekConversationAdvisor implements ConversationAdvisor {
 			not claim that anything has already been changed.
 			If the user wants an actual vehicle change, ask them to issue an explicit
 			command. Never invent weather, restaurant, music or vehicle facts.
+			Supported vehicle functions are limited to climate power/temperature/mode,
+			climate fan level, air care, seat ventilation level 0-3, windows, ambient
+			light, door lock, volume and media playback.
+			Never recommend seat position, massage, sunroof, autonomous driving or any
+			function outside that list.
 			Return plain text only, without Markdown or JSON, and keep it within
 			about 120 Chinese characters.
 			""";

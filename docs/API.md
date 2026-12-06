@@ -228,6 +228,11 @@ into a bounded structured summary. Working memory also tracks current card
 options and recent commands for references such as “第二个” and
 “刚才最后设置了什么”.
 
+If the structured intent interpreter returns `UNSUPPORTED`, unsupported natural
+language is passed to the conversation advisor instead of immediately returning
+the generic capability prompt. This covers greetings, broad chat and requests
+that need clarification without inventing a vehicle action.
+
 Cross-domain requests can return business cards and ordered domain/vehicle tool
 calls. For example:
 
@@ -382,6 +387,39 @@ Available voices depend on the Aliyun account and AppKey.
 
 Credentials are read only by the backend. Tokens and complete signed URLs must
 not be logged or returned to the browser.
+
+## Shadow interpretation audit
+
+`GET /api/v1/assistant/audits`
+
+Returns the latest 50 asynchronous semantic-review records. This is a technical
+observability surface; the shadow critic never executes tools or changes the
+authoritative session context.
+
+Each record contains:
+
+- latest user message and selected interpreter/intent;
+- selected actions and executed command IDs;
+- `LOW`, `MEDIUM` or `HIGH` risk;
+- `PENDING`, `COMPLETED` or `FAILED` status;
+- `MATCH`, `POSSIBLE_MISMATCH`, `UNSAFE` or `UNCERTAIN` verdict;
+- confidence, reason, duration and Critic model name.
+
+Configuration:
+
+```text
+ASSISTANT_SHADOW_AUDIT_ENABLED=true
+ASSISTANT_SHADOW_AUDIT_SAMPLE_RATE=1.0
+ASSISTANT_SHADOW_AUDIT_SKIP_RULE_FAST=true
+```
+
+`RULE_FAST` is skipped by default so A3 high-frequency commands retain
+`llmCallCount=0`. A `POSSIBLE_MISMATCH` result is evidence for review; it does not
+automatically issue an inverse command or rewrite the pending task.
+
+The audit endpoint is a development and competition observability surface. It must
+be protected by the formal user/administrator authorization layer before production
+deployment.
 
 ## Realtime speech recognition
 
