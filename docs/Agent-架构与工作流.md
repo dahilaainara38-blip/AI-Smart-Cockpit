@@ -273,3 +273,37 @@ MATCH / POSSIBLE_MISMATCH / UNSAFE / UNCERTAIN
 | `HIGH` | 车门锁、车窗等动作 | 执行前确认优先，异步结果只做审计 |
 
 可逆操作提示和用户主动撤销属于下一交互层。异步结果不得静默生成反向命令。
+
+## 13. 有序回合管道与事务边界
+
+当前 Assistant 使用两条互补的控制方式：
+
+1. **有序处理器决定“这一轮由谁理解”**：确认、记忆、对话、跨域、高频车控和
+   Agent 兜底分别实现 `TurnHandler`，按 `@Order(10..60)` 依次短路。
+2. **统一执行器决定“动作怎样提交”**：所有处理器只返回 `TurnPlan`，由
+   `AssistantService` 完成动作校验、车辆执行、响应组装和结果持久化。
+
+```text
+AssistantTurnPersistenceService.prepareTurn
+  ↓ 短事务
+TurnHandler Chain
+  ↓ 无外层事务
+TurnPlan
+  ↓
+resolve / validate / execute
+  ↓ REQUIRES_NEW per command
+AssistantTurnPersistenceService.commitTurn
+  ↓ 短事务
+异步影子审计
+```
+
+这避免 LLM、跨域查询或 `REQUIRES_NEW` 车控持有外层数据库连接。会话锁只保证
+单实例内同一 session 的顺序；多实例部署仍需要数据库锁、队列分区或其他分布式
+串行化机制，不能把当前内存锁当成全局一致性保证。
+
+车控动作的统一上下文来自 `VehicleCommandCatalog`。模型 Prompt、动态确认工具和
+Java 执行器读取同一份规格，避免工具白名单、参数校验、设备状态迁移和回复文案
+出现四套不一致定义。
+
+全局模块边界与后续演进见
+[全局解耦方案.md](全局解耦方案.md)。

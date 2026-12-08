@@ -1,10 +1,12 @@
 package com.example.aismartcockpit.device.adapter;
 
+import com.example.aismartcockpit.command.model.CommandType;
 import com.example.aismartcockpit.device.entity.VehicleStateSnapshotEntity;
 import com.example.aismartcockpit.device.model.DeviceCommand;
 import com.example.aismartcockpit.device.model.DeviceResult;
 import com.example.aismartcockpit.device.model.VehicleState;
 import com.example.aismartcockpit.device.repository.VehicleStateSnapshotRepository;
+import com.example.aismartcockpit.vehicle.spec.VehicleCommandCatalog;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -13,13 +15,16 @@ import tools.jackson.databind.ObjectMapper;
 public class SimulatedVehicleAdapter implements VehicleDeviceAdapter {
 
 	private final VehicleStateSnapshotRepository stateRepository;
+	private final VehicleCommandCatalog commandCatalog;
 	private final ObjectMapper objectMapper;
 
 	public SimulatedVehicleAdapter(
 			VehicleStateSnapshotRepository stateRepository,
+			VehicleCommandCatalog commandCatalog,
 			ObjectMapper objectMapper
 	) {
 		this.stateRepository = stateRepository;
+		this.commandCatalog = commandCatalog;
 		this.objectMapper = objectMapper;
 	}
 
@@ -45,78 +50,25 @@ public class SimulatedVehicleAdapter implements VehicleDeviceAdapter {
 			return DeviceResult.failure("VEHICLE_OFFLINE", "vehicle is offline");
 		}
 
-		VehicleState updatedState = applyCommand(currentState, command);
+		CommandType commandType;
+		try {
+			commandType = CommandType.valueOf(command.commandType());
+		}
+		catch (IllegalArgumentException exception) {
+			throw new IllegalStateException(
+					"unsupported command: " + command.commandType(),
+					exception
+			);
+		}
+		VehicleState updatedState = commandCatalog.apply(
+				commandType,
+				currentState,
+				command.parameters()
+		);
 		snapshot.updateState(writeState(updatedState));
 		stateRepository.saveAndFlush(snapshot);
 
 		return DeviceResult.success(updatedState, snapshot.getStateVersion());
-	}
-
-	private VehicleState applyCommand(VehicleState state, DeviceCommand command) {
-		return switch (command.commandType()) {
-			case "SET_CLIMATE_POWER" -> state.withClimatePower(
-					command.parameters().path("power").asBoolean()
-			);
-			case "SET_CLIMATE_TEMPERATURE" -> state.withClimateTemperature(
-					command.parameters().path("temperature").asInt()
-			);
-			case "SET_SEAT_VENTILATION" -> state.withSeatVentilation(
-					command.parameters().path("level").asInt()
-			);
-			case "SET_WINDOW_POSITION" -> state.withWindowPosition(
-					command.parameters().path("position").asString(),
-					command.parameters().path("percent").asInt()
-			);
-			case "SET_AMBIENT_LIGHT" -> state.withAmbientLight(
-					command.parameters().get("power") == null
-							? state.ambientLight().power()
-							: command.parameters().path("power").asBoolean(),
-					command.parameters().get("color") == null
-							? state.ambientLight().color()
-							: command.parameters().path("color").asString(),
-					command.parameters().get("brightness") == null
-							? state.ambientLight().brightness()
-							: command.parameters().path("brightness").asInt()
-			);
-			case "SET_DOOR_LOCK" -> state.withDoorLocked(
-					command.parameters().path("locked").asBoolean()
-			);
-			case "SET_CLIMATE_MODE" -> state.withClimateMode(
-					command.parameters().path("mode").asString()
-			);
-			case "SET_CLIMATE_FAN_LEVEL" -> state.withClimateFanLevel(
-					command.parameters().path("level").asInt()
-			);
-			case "SET_AIR_CARE_MODE" -> state.withAirCare(
-					command.parameters().path("mode").asString(),
-					command.parameters().get("humidity") == null
-							? state.airCare().humidity()
-							: command.parameters().path("humidity").asInt(),
-					command.parameters().get("ionizer") == null
-							? state.airCare().ionizer()
-							: command.parameters().path("ionizer").asBoolean()
-			);
-			case "SET_VOLUME" -> state.withVolume(
-					command.parameters().get("volume") == null
-							? state.audio().volume()
-							: command.parameters().path("volume").asInt(),
-					command.parameters().get("muted") == null
-							? state.audio().muted()
-							: command.parameters().path("muted").asBoolean()
-			);
-			case "SET_MEDIA_PLAYBACK" -> state.withMediaPlayback(
-					command.parameters().path("playing").asBoolean(),
-					command.parameters().get("track") == null
-							? state.audio().track()
-							: command.parameters().path("track").asString(),
-					command.parameters().get("artist") == null
-							? state.audio().artist()
-							: command.parameters().path("artist").asString()
-			);
-			default -> throw new IllegalStateException(
-					"unsupported command: " + command.commandType()
-			);
-		};
 	}
 
 	private DeviceResult toResult(VehicleStateSnapshotEntity snapshot) {

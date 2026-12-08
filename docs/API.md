@@ -144,13 +144,22 @@ Browser origins are restricted by the backend
 
 `POST /api/v1/assistant/sessions`
 
-Creates an assistant session for `CAR-001`.
+Creates an assistant session. Optional development headers:
+
+```text
+X-User-Id: demo-user
+X-Vehicle-Id: CAR-001
+```
+
+When omitted, the backend falls back to `demo-user` / `CAR-001`. These headers are
+request-scope inputs, not an authentication mechanism.
 
 ## Assistant turn
 
 `POST /api/v1/assistant/turns`
 
-The optional `Idempotency-Key` header is supported.
+The optional `Idempotency-Key` header is supported. `X-User-Id` and `X-Vehicle-Id`
+can be supplied with the same development fallback rules as session creation.
 
 Request:
 
@@ -168,9 +177,9 @@ Response data:
 ```json
 {
   "sessionId": "SES-...",
-  "reply": "空调已设置为24摄氏度。",
-  "spokenText": "空调已设置为24摄氏度。",
-  "interpreter": "RULE_BASED",
+  "reply": "已把空调设置为24摄氏度",
+  "spokenText": "已把空调设置为24摄氏度",
+  "interpreter": "RULE_FAST",
   "intent": {
     "type": "EXECUTE_VEHICLE_ACTIONS",
     "targetTemperature": null,
@@ -188,7 +197,7 @@ Response data:
   "command": {},
   "commands": [],
   "cards": [],
-  "sessionState": "AWAITING_CONFIRMATION"
+  "sessionState": "IDLE"
 }
 ```
 
@@ -196,6 +205,12 @@ The interpreter supports explicit and relative vehicle controls, implicit comfor
 requests, deterministic domain workflows and long-term-memory operations. Every
 vehicle-control path calls the same `VehicleControlService` used by the manual
 control interface.
+
+Vehicle commands are registered through `VehicleCommandCatalog`. The catalog is the
+single source for the accepted tool list, strict JSON parameter types, field-level
+validation codes, device state transitions, confirmation metadata and Java receipt
+text. Numeric strings such as `"24"` are rejected for integer fields; clients must
+send JSON numbers.
 
 Explicit high-frequency vehicle commands use `RULE_FAST` and skip the model while
 still writing command audit and session memory.

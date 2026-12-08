@@ -3,7 +3,6 @@ package com.example.aismartcockpit.vehicle.service;
 import com.example.aismartcockpit.command.entity.VehicleCommandEntity;
 import com.example.aismartcockpit.command.model.CommandExecutionResult;
 import com.example.aismartcockpit.command.model.CommandStatus;
-import com.example.aismartcockpit.command.model.CommandType;
 import com.example.aismartcockpit.command.model.CreateVehicleCommandRequest;
 import com.example.aismartcockpit.command.repository.VehicleCommandRepository;
 import com.example.aismartcockpit.command.service.KeyedLockManager;
@@ -12,9 +11,10 @@ import com.example.aismartcockpit.device.adapter.VehicleDeviceAdapter;
 import com.example.aismartcockpit.device.model.DeviceCommand;
 import com.example.aismartcockpit.device.model.DeviceResult;
 import com.example.aismartcockpit.device.model.VehicleState;
-import com.example.aismartcockpit.device.model.WindowState;
 import com.example.aismartcockpit.vehicle.model.VehicleStatusResponse;
 import com.example.aismartcockpit.vehicle.repository.VehicleRepository;
+import com.example.aismartcockpit.vehicle.spec.VehicleCommandCatalog;
+import com.example.aismartcockpit.vehicle.spec.VehicleCommandSpec;
 import com.example.aismartcockpit.websocket.VehicleCommandCompletedEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
@@ -36,32 +36,14 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
-import java.util.regex.Pattern;
 
 @Service
 public class VehicleControlService {
 
-	private static final int MIN_TEMPERATURE = 16;
-	private static final int MAX_TEMPERATURE = 30;
-	private static final int MAX_FAN_LEVEL = 5;
-	private static final Pattern HEX_COLOR = Pattern.compile("^#[0-9A-Fa-f]{6}$");
-	private static final Set<String> CLIMATE_MODES = Set.of(
-			"AUTO",
-			"COOL",
-			"HEAT",
-			"DRY",
-			"FAN"
-	);
-	private static final Set<String> AIR_CARE_MODES = Set.of(
-			"AUTO",
-			"HUMIDIFY",
-			"CLEAN"
-	);
-
 	private final VehicleRepository vehicleRepository;
 	private final VehicleCommandRepository commandRepository;
 	private final VehicleDeviceAdapter deviceAdapter;
+	private final VehicleCommandCatalog commandCatalog;
 	private final ObjectMapper objectMapper;
 	private final KeyedLockManager lockManager;
 	private final TransactionTemplate transactionTemplate;
@@ -71,6 +53,7 @@ public class VehicleControlService {
 			VehicleRepository vehicleRepository,
 			VehicleCommandRepository commandRepository,
 			VehicleDeviceAdapter deviceAdapter,
+			VehicleCommandCatalog commandCatalog,
 			ObjectMapper objectMapper,
 			KeyedLockManager lockManager,
 			PlatformTransactionManager transactionManager,
@@ -79,6 +62,7 @@ public class VehicleControlService {
 		this.vehicleRepository = vehicleRepository;
 		this.commandRepository = commandRepository;
 		this.deviceAdapter = deviceAdapter;
+		this.commandCatalog = commandCatalog;
 		this.objectMapper = objectMapper;
 		this.lockManager = lockManager;
 		this.eventPublisher = eventPublisher;
@@ -289,288 +273,17 @@ public class VehicleControlService {
 	}
 
 	public void validateCommand(CreateVehicleCommandRequest request) {
-		switch (request.commandType()) {
-			case SET_CLIMATE_POWER -> validateClimatePower(request.parameters());
-			case SET_CLIMATE_TEMPERATURE -> validateClimateTemperature(
-					request.parameters()
-			);
-			case SET_SEAT_VENTILATION -> validateSeatVentilation(
-					request.parameters()
-			);
-			case SET_WINDOW_POSITION -> validateWindowPosition(
-					request.parameters()
-			);
-			case SET_AMBIENT_LIGHT -> validateAmbientLight(request.parameters());
-			case SET_DOOR_LOCK -> validateDoorLock(request.parameters());
-			case SET_CLIMATE_MODE -> validateClimateMode(request.parameters());
-			case SET_CLIMATE_FAN_LEVEL -> validateFanLevel(
-					request.parameters()
-			);
-			case SET_AIR_CARE_MODE -> validateAirCare(
-					request.parameters()
-			);
-			case SET_VOLUME -> validateVolume(request.parameters());
-			case SET_MEDIA_PLAYBACK -> validateMediaPlayback(
-					request.parameters()
-			);
-			default -> throw unsupportedCommand(request.commandType());
-		}
-	}
-
-	private void validateClimatePower(JsonNode parameters) {
-		JsonNode power = parameters.get("power");
-		if (power == null || !power.isBoolean()) {
-			throw new BusinessException(
-					"INVALID_CLIMATE_POWER",
-					"parameters.power must be a boolean",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-	}
-
-	private void validateClimateTemperature(JsonNode parameters) {
-		JsonNode temperature = parameters.get("temperature");
-		if (temperature == null || !temperature.isIntegralNumber()) {
-			throw new BusinessException(
-					"INVALID_TEMPERATURE",
-					"parameters.temperature must be an integer",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-
-		int value = temperature.asInt();
-		if (value < MIN_TEMPERATURE || value > MAX_TEMPERATURE) {
-			throw new BusinessException(
-					"INVALID_TEMPERATURE",
-					"temperature must be between "
-							+ MIN_TEMPERATURE + " and " + MAX_TEMPERATURE,
-					HttpStatus.BAD_REQUEST
-			);
-		}
-	}
-
-	private void validateSeatVentilation(JsonNode parameters) {
-		JsonNode level = parameters.get("level");
-		if (level == null || !level.isIntegralNumber()) {
-			throw new BusinessException(
-					"INVALID_SEAT_VENTILATION",
-					"parameters.level must be an integer",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-		int value = level.asInt();
-		if (value < 0 || value > 3) {
-			throw new BusinessException(
-					"INVALID_SEAT_VENTILATION",
-					"seat ventilation level must be between 0 and 3",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-	}
-
-	private void validateWindowPosition(JsonNode parameters) {
-		JsonNode position = parameters.get("position");
-		JsonNode percent = parameters.get("percent");
-		if (position == null || !position.isString()) {
-			throw new BusinessException(
-					"INVALID_WINDOW_POSITION",
-					"parameters.position must be a string",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-		String positionValue = position.asString();
-		if (!"ALL".equals(positionValue)
-				&& !WindowState.POSITIONS.contains(positionValue)) {
-			throw new BusinessException(
-					"INVALID_WINDOW_POSITION",
-					"unsupported window position: " + positionValue,
-					HttpStatus.BAD_REQUEST
-			);
-		}
-		if (percent == null
-				|| !percent.isIntegralNumber()
-				|| percent.asInt() < 0
-				|| percent.asInt() > 100) {
-			throw new BusinessException(
-					"INVALID_WINDOW_PERCENT",
-					"window percent must be between 0 and 100",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-	}
-
-	private void validateAmbientLight(JsonNode parameters) {
-		JsonNode power = parameters.get("power");
-		JsonNode color = parameters.get("color");
-		JsonNode brightness = parameters.get("brightness");
-		if (power == null && color == null && brightness == null) {
-			throw new BusinessException(
-					"INVALID_AMBIENT_LIGHT",
-					"at least one ambient light parameter is required",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-		if (power != null && !power.isBoolean()) {
-			throw new BusinessException(
-					"INVALID_AMBIENT_LIGHT",
-					"ambient light power must be a boolean",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-		if (color != null
-				&& (!color.isString() || !HEX_COLOR.matcher(color.asString()).matches())) {
-			throw new BusinessException(
-					"INVALID_AMBIENT_LIGHT",
-					"ambient light color must use #RRGGBB",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-		if (brightness != null
-				&& (!brightness.isIntegralNumber()
-						|| brightness.asInt() < 0
-						|| brightness.asInt() > 100)) {
-			throw new BusinessException(
-					"INVALID_AMBIENT_LIGHT",
-					"ambient light brightness must be between 0 and 100",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-	}
-
-	private void validateDoorLock(JsonNode parameters) {
-		JsonNode locked = parameters.get("locked");
-		if (locked == null || !locked.isBoolean()) {
-			throw new BusinessException(
-					"INVALID_DOOR_LOCK",
-					"parameters.locked must be a boolean",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-	}
-
-	private void validateClimateMode(JsonNode parameters) {
-		JsonNode mode = parameters.get("mode");
-		if (mode == null
-				|| !mode.isString()
-				|| !CLIMATE_MODES.contains(mode.asString())) {
-			throw new BusinessException(
-					"INVALID_CLIMATE_MODE",
-					"climate mode must be AUTO, COOL, HEAT, DRY or FAN",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-	}
-
-	private void validateFanLevel(JsonNode parameters) {
-		JsonNode level = parameters.get("level");
-		if (level == null
-				|| !level.isIntegralNumber()
-				|| level.asInt() < 0
-				|| level.asInt() > MAX_FAN_LEVEL) {
-			throw new BusinessException(
-					"INVALID_FAN_LEVEL",
-					"fan level must be between 0 and " + MAX_FAN_LEVEL,
-					HttpStatus.BAD_REQUEST
-			);
-		}
-	}
-
-	private void validateAirCare(JsonNode parameters) {
-		JsonNode mode = parameters.get("mode");
-		JsonNode humidity = parameters.get("humidity");
-		JsonNode ionizer = parameters.get("ionizer");
-		if (mode == null
-				|| !mode.isString()
-				|| !AIR_CARE_MODES.contains(mode.asString())) {
-			throw new BusinessException(
-					"INVALID_AIR_CARE_MODE",
-					"air care mode must be AUTO, HUMIDIFY or CLEAN",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-		if (humidity != null
-				&& (!humidity.isIntegralNumber()
-						|| humidity.asInt() < 20
-						|| humidity.asInt() > 80)) {
-			throw new BusinessException(
-					"INVALID_AIR_CARE_HUMIDITY",
-					"air care humidity must be between 20 and 80",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-		if (ionizer != null && !ionizer.isBoolean()) {
-			throw new BusinessException(
-					"INVALID_AIR_CARE_IONIZER",
-					"air care ionizer must be a boolean",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-	}
-
-	private void validateVolume(JsonNode parameters) {
-		JsonNode volume = parameters.get("volume");
-		JsonNode muted = parameters.get("muted");
-		if (volume == null && muted == null) {
-			throw new BusinessException(
-					"INVALID_VOLUME",
-					"at least one of volume or muted is required",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-		if (volume != null
-				&& (!volume.isIntegralNumber()
-						|| volume.asInt() < 0
-						|| volume.asInt() > 100)) {
-			throw new BusinessException(
-					"INVALID_VOLUME",
-					"volume must be between 0 and 100",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-		if (muted != null && !muted.isBoolean()) {
-			throw new BusinessException(
-					"INVALID_VOLUME",
-					"muted must be a boolean",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-	}
-
-	private void validateMediaPlayback(JsonNode parameters) {
-		JsonNode playing = parameters.get("playing");
-		if (playing == null || !playing.isBoolean()) {
-			throw new BusinessException(
-					"INVALID_MEDIA_PLAYBACK",
-					"parameters.playing must be a boolean",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-		JsonNode track = parameters.get("track");
-		JsonNode artist = parameters.get("artist");
-		if (track != null
-				&& (!track.isString() || track.asString().length() > 128)) {
-			throw new BusinessException(
-					"INVALID_MEDIA_PLAYBACK",
-					"track must be a string with at most 128 characters",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-		if (artist != null
-				&& (!artist.isString() || artist.asString().length() > 128)) {
-			throw new BusinessException(
-					"INVALID_MEDIA_PLAYBACK",
-					"artist must be a string with at most 128 characters",
-					HttpStatus.BAD_REQUEST
-			);
-		}
-	}
-
-	private BusinessException unsupportedCommand(CommandType commandType) {
-		return new BusinessException(
-				"UNSUPPORTED_COMMAND",
-				"unsupported command: " + commandType,
-				HttpStatus.BAD_REQUEST
+		VehicleCommandSpec<?> spec = commandCatalog.requireByType(
+				request.commandType()
 		);
+		validateWithCatalog(spec, request.parameters());
+	}
+
+	private <P> void validateWithCatalog(
+			VehicleCommandSpec<P> spec,
+			JsonNode parameters
+	) {
+		commandCatalog.parseAndValidate(spec, parameters);
 	}
 
 	private CommandExecutionResult toResult(VehicleCommandEntity command) {

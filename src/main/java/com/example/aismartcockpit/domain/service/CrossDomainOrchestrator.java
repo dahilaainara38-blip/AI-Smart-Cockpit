@@ -5,6 +5,7 @@ import com.example.aismartcockpit.assistant.model.AgentAction;
 import com.example.aismartcockpit.assistant.model.AgentIntent;
 import com.example.aismartcockpit.assistant.model.AgentIntentType;
 import com.example.aismartcockpit.assistant.model.InterpretationContext;
+import com.example.aismartcockpit.common.context.CockpitRequestContext;
 import com.example.aismartcockpit.domain.model.DomainCard;
 import com.example.aismartcockpit.domain.model.DomainOutcome;
 import com.example.aismartcockpit.domain.service.MockMusicService.MusicTrack;
@@ -25,7 +26,6 @@ import java.util.List;
 @Service
 public class CrossDomainOrchestrator {
 
-	private static final String VEHICLE_ID = "CAR-001";
 	private static final List<String> MUSIC_START_MARKERS = List.of(
 			"播放音乐",
 			"放点音乐",
@@ -74,6 +74,10 @@ public class CrossDomainOrchestrator {
 	}
 
 	public DomainOutcome route(InterpretationContext context) {
+		return route(context, CockpitRequestContext.DEFAULT_VEHICLE_ID);
+	}
+
+	public DomainOutcome route(InterpretationContext context, String vehicleId) {
 		String message = normalize(context.message());
 		boolean weatherRequested = message.contains("天气")
 				|| message.contains("下雨")
@@ -101,7 +105,7 @@ public class CrossDomainOrchestrator {
 			return routeConditional(context, message);
 		}
 		return routeDirect(context, message, weatherRequested,
-				restaurantRequested, musicRequested);
+				restaurantRequested, musicRequested, vehicleId);
 	}
 
 	private DomainOutcome routeDirect(
@@ -109,7 +113,8 @@ public class CrossDomainOrchestrator {
 			String message,
 			boolean weatherRequested,
 			boolean restaurantRequested,
-			boolean musicRequested
+			boolean musicRequested,
+			String vehicleId
 	) {
 		AgentIntent ruleIntent = ruleInterpreter.interpret(context).intent();
 		List<AgentAction> actions = new ArrayList<>(
@@ -153,7 +158,7 @@ public class CrossDomainOrchestrator {
 					|| catalogSelection
 					|| !hasAny(message, MUSIC_STOP_MARKERS);
 			MusicTrack track = switching
-					? musicService.nextDifferentArtist(currentArtist())
+					? musicService.nextDifferentArtist(currentArtist(vehicleId))
 					: musicService.search(message);
 			long started = System.nanoTime();
 			recordDomainTool(
@@ -297,8 +302,8 @@ public class CrossDomainOrchestrator {
 		);
 	}
 
-	private String currentArtist() {
-		AudioState audio = vehicleControlService.getStatus(VEHICLE_ID)
+	private String currentArtist(String vehicleId) {
+		AudioState audio = vehicleControlService.getStatus(vehicleId)
 				.state()
 				.audio();
 		return audio.artist();

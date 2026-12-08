@@ -5,44 +5,27 @@ import com.example.aismartcockpit.command.model.CommandExecutionResult;
 import com.example.aismartcockpit.command.model.CommandStatus;
 import com.example.aismartcockpit.command.model.CommandType;
 import com.example.aismartcockpit.command.model.CreateVehicleCommandRequest;
-import com.example.aismartcockpit.common.error.BusinessException;
 import com.example.aismartcockpit.eval.model.EvalToolCall;
 import com.example.aismartcockpit.eval.trace.EvalTraceContext;
 import com.example.aismartcockpit.vehicle.service.VehicleControlService;
-import org.springframework.http.HttpStatus;
+import com.example.aismartcockpit.vehicle.spec.VehicleCommandCatalog;
 import org.springframework.stereotype.Component;
 
-import java.util.Map;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Component
 public class VehicleToolRegistry {
 
-	private static final Map<String, CommandType> TOOL_TYPES = Map.ofEntries(
-			Map.entry("set_climate_power", CommandType.SET_CLIMATE_POWER),
-			Map.entry(
-					"set_climate_temperature",
-					CommandType.SET_CLIMATE_TEMPERATURE
-			),
-			Map.entry("set_seat_ventilation", CommandType.SET_SEAT_VENTILATION),
-			Map.entry("set_window_position", CommandType.SET_WINDOW_POSITION),
-			Map.entry("set_ambient_light", CommandType.SET_AMBIENT_LIGHT),
-			Map.entry("set_door_lock", CommandType.SET_DOOR_LOCK),
-			Map.entry("set_climate_mode", CommandType.SET_CLIMATE_MODE),
-			Map.entry(
-					"set_climate_fan_level",
-					CommandType.SET_CLIMATE_FAN_LEVEL
-			),
-			Map.entry("set_air_care_mode", CommandType.SET_AIR_CARE_MODE),
-			Map.entry("set_volume", CommandType.SET_VOLUME),
-			Map.entry("set_media_playback", CommandType.SET_MEDIA_PLAYBACK)
-	);
-
 	private final VehicleControlService vehicleControlService;
+	private final VehicleCommandCatalog commandCatalog;
 
-	public VehicleToolRegistry(VehicleControlService vehicleControlService) {
+	public VehicleToolRegistry(
+			VehicleControlService vehicleControlService,
+			VehicleCommandCatalog commandCatalog
+	) {
 		this.vehicleControlService = vehicleControlService;
+		this.commandCatalog = commandCatalog;
 	}
 
 	public void validate(AgentAction action) {
@@ -66,7 +49,7 @@ public class VehicleToolRegistry {
 			CommandExecutionResult failed = new CommandExecutionResult(
 					"EVAL-FAIL-" + UUID.randomUUID(),
 					vehicleId,
-					TOOL_TYPES.get(action.tool()),
+						commandCatalog.commandTypeForTool(action.tool()),
 					CommandStatus.FAILED,
 					null,
 					0,
@@ -132,14 +115,7 @@ public class VehicleToolRegistry {
 	}
 
 	private CreateVehicleCommandRequest toRequest(AgentAction action) {
-		CommandType commandType = TOOL_TYPES.get(action.tool());
-		if (commandType == null) {
-			throw new BusinessException(
-					"UNSUPPORTED_TOOL",
-					"unsupported vehicle tool: " + action.tool(),
-					HttpStatus.BAD_REQUEST
-			);
-		}
+		CommandType commandType = commandCatalog.commandTypeForTool(action.tool());
 		return new CreateVehicleCommandRequest(commandType, action.parameters());
 	}
 }

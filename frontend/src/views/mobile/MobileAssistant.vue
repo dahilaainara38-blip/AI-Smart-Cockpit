@@ -1,23 +1,22 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from "vue";
-import { storeToRefs } from "pinia";
+import { computed, ref } from "vue";
 import VoiceMicButton from "../../components/voice/VoiceMicButton.vue";
 import VoiceSpeakButton from "../../components/voice/VoiceSpeakButton.vue";
-import { useAssistantStore } from "../../stores/assistant";
-import { useVehicleStore } from "../../stores/vehicle";
-import { useVoiceStore } from "../../stores/voice";
+import { useAssistantSession } from "../../composables/useAssistantSession";
 
-const assistantStore = useAssistantStore();
-const vehicleStore = useVehicleStore();
-const voiceStore = useVoiceStore();
+const conversation = ref<HTMLElement>();
 const {
+  input,
   interpreter,
   messages,
   pending,
   sessionState,
-} = storeToRefs(assistantStore);
-const input = ref("");
-const conversation = ref<HTMLElement>();
+  submitMessage,
+  acceptVoiceTranscript,
+  acceptVoicePartial,
+  interpreterLabel,
+  cardTypeLabel,
+} = useAssistantSession(conversation);
 
 const SUGGESTIONS = ["看看天气并除湿", "把音量调到30", "帮我找附近的餐厅"];
 
@@ -31,64 +30,6 @@ const statusCopy = computed(() => {
   return "助手在线，可以随时发出指令";
 });
 
-async function submitMessage(text = input.value) {
-  if (pending.value) {
-    return;
-  }
-  input.value = "";
-  const response = await assistantStore.send(text);
-  if (response) {
-    const completedCommand = [...response.commands]
-      .reverse()
-      .find((command) => command.status === "SUCCEEDED" && command.state);
-    if (completedCommand) {
-      vehicleStore.acceptCommand(completedCommand);
-    }
-    void voiceStore.speak(response.spokenText || response.reply);
-  }
-  await nextTick();
-  conversation.value?.scrollTo({
-    top: conversation.value.scrollHeight,
-    behavior: "smooth",
-  });
-}
-
-function acceptVoiceTranscript(transcript: string) {
-  input.value = transcript;
-  void nextTick().then(() => submitMessage());
-}
-
-function acceptVoicePartial(transcript: string) {
-  input.value = transcript;
-}
-
-function interpreterLabel(source: string) {
-  return (
-    {
-      RULE_BASED: "规则解析",
-      RULE_FAST: "高频快路径",
-      LLM: "模型解析",
-      DEEPSEEK: "DeepSeek",
-      DEEPSEEK_TOOL_CALL: "DeepSeek 工具调用",
-      DEEPSEEK_DYNAMIC: "DeepSeek 动态规划",
-      DEEPSEEK_CONVERSATION: "DeepSeek 对话建议",
-      DEEPSEEK_TOOL_CONFIRMATION: "等待确认",
-      CONFIRMATION: "确认执行",
-      DOMAIN_WORKFLOW: "跨域工作流",
-      MEMORY_SERVICE: "记忆服务",
-    }[source] ?? source
-  );
-}
-
-function cardTypeLabel(type: string) {
-  return (
-    {
-      WEATHER: "天气",
-      MUSIC: "音乐",
-      RESTAURANTS: "附近餐厅",
-    }[type] ?? type
-  );
-}
 </script>
 
 <template>

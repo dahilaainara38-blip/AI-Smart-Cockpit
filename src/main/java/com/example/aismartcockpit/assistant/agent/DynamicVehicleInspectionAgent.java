@@ -7,10 +7,12 @@ import com.example.aismartcockpit.assistant.model.AgentIntent;
 import com.example.aismartcockpit.assistant.model.InterpretationContext;
 import com.example.aismartcockpit.assistant.model.InterpretationResult;
 import com.example.aismartcockpit.eval.trace.TraceCapturingAdvisor;
+import com.example.aismartcockpit.vehicle.spec.VehicleCommandCatalog;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.model.tool.ToolCallDecisions;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
@@ -44,14 +46,14 @@ public class DynamicVehicleInspectionAgent {
 
 	private final ChatClient chatClient;
 	private final VehicleReadTools readTools;
-	private final VehicleWriteTools writeTools;
+	private final List<ToolCallback> writeToolCallbacks;
 	private final DeepSeekIntentParser parser;
 	private final ObjectMapper objectMapper;
 
 	public DynamicVehicleInspectionAgent(
 			ChatClient.Builder chatClientBuilder,
 			VehicleReadTools readTools,
-			VehicleWriteTools writeTools,
+			VehicleCommandCatalog commandCatalog,
 			DeepSeekIntentParser parser,
 			ObjectMapper objectMapper,
 			TraceCapturingAdvisor traceAdvisor
@@ -61,7 +63,7 @@ public class DynamicVehicleInspectionAgent {
 				.defaultAdvisors(traceAdvisor)
 				.build();
 		this.readTools = readTools;
-		this.writeTools = writeTools;
+		this.writeToolCallbacks = commandCatalog.buildConfirmationToolCallbacks();
 		this.parser = parser;
 		this.objectMapper = objectMapper;
 	}
@@ -85,7 +87,8 @@ public class DynamicVehicleInspectionAgent {
 		}
 		ChatResponse response = chatClient.prompt()
 				.user(prompt)
-				.tools(readTools, writeTools)
+				.tools(readTools)
+				.toolCallbacks(writeToolCallbacks)
 				.toolContext(Map.of(
 						"vehicleId", vehicleId,
 						"requestedBy", requestedBy,

@@ -1,26 +1,25 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
-import { storeToRefs } from "pinia";
-import { useAssistantStore } from "../stores/assistant";
-import { useVehicleStore } from "../stores/vehicle";
-import { useVoiceStore } from "../stores/voice";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { useAssistantSession } from "../composables/useAssistantSession";
 import VoiceMicButton from "./voice/VoiceMicButton.vue";
 import VoiceSpeakButton from "./voice/VoiceSpeakButton.vue";
 
-const assistantStore = useAssistantStore();
-const vehicleStore = useVehicleStore();
-const voiceStore = useVoiceStore();
+const now = ref(new Date());
+const messagePanel = ref<HTMLElement>();
+let timer: number | undefined;
+
 const {
+  input,
   messages,
   pending,
   interpreter,
   sessionState,
-} = storeToRefs(assistantStore);
-
-const now = ref(new Date());
-const input = ref("");
-const messagePanel = ref<HTMLElement>();
-let timer: number | undefined;
+  submitMessage,
+  acceptVoiceTranscript,
+  acceptVoicePartial,
+  interpreterLabel,
+  cardTypeLabel,
+} = useAssistantSession(messagePanel);
 
 const time = computed(() =>
   new Intl.DateTimeFormat("zh-CN", {
@@ -42,59 +41,6 @@ onBeforeUnmount(() => {
   }
 });
 
-async function submitMessage() {
-  const text = input.value;
-  input.value = "";
-  const response = await assistantStore.send(text);
-  if (response?.command?.status === "SUCCEEDED") {
-    vehicleStore.acceptCommand(response.command);
-  }
-  if (response) {
-    void voiceStore.speak(response.spokenText || response.reply);
-  }
-  await nextTick();
-  messagePanel.value?.scrollTo({
-    top: messagePanel.value.scrollHeight,
-    behavior: "smooth",
-  });
-}
-
-function acceptVoiceTranscript(transcript: string) {
-  input.value = transcript;
-  void nextTick().then(() => submitMessage());
-}
-
-function acceptVoicePartial(transcript: string) {
-  input.value = transcript;
-}
-
-function interpreterLabel(source: string) {
-  return (
-    {
-      RULE_BASED: "规则解析",
-      RULE_FAST: "高频快路径",
-      LLM: "模型解析",
-      DEEPSEEK: "DeepSeek",
-      DEEPSEEK_TOOL_CALL: "DeepSeek 工具调用",
-      DEEPSEEK_DYNAMIC: "DeepSeek 动态规划",
-      DEEPSEEK_CONVERSATION: "DeepSeek 对话建议",
-      DEEPSEEK_TOOL_CONFIRMATION: "等待确认",
-      CONFIRMATION: "确认执行",
-      DOMAIN_WORKFLOW: "跨域工作流",
-      MEMORY_SERVICE: "记忆服务",
-    }[source] ?? source
-  );
-}
-
-function cardTypeLabel(type: string) {
-  return (
-    {
-      WEATHER: "天气",
-      MUSIC: "音乐",
-      RESTAURANTS: "附近餐厅",
-    }[type] ?? type
-  );
-}
 </script>
 
 <template>
@@ -176,7 +122,7 @@ function cardTypeLabel(type: string) {
       <span>回复“可以”执行，或回复“不用”取消</span>
     </div>
 
-    <form class="assistant-input" @submit.prevent="submitMessage">
+    <form class="assistant-input" @submit.prevent="submitMessage()">
       <label for="assistant-message">告诉座舱你要做什么</label>
       <div class="input-line">
         <input

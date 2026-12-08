@@ -7,6 +7,7 @@ import com.example.aismartcockpit.assistant.model.InterpretationContext;
 import com.example.aismartcockpit.assistant.model.InterpretationResult;
 import com.example.aismartcockpit.eval.trace.EvalTraceContext;
 import com.example.aismartcockpit.eval.trace.TraceCapturingAdvisor;
+import com.example.aismartcockpit.vehicle.spec.VehicleCommandCatalog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -23,7 +24,7 @@ public class DeepSeekIntentInterpreter implements IntentInterpreter {
 			DeepSeekIntentInterpreter.class
 	);
 
-	private static final String SYSTEM_PROMPT = """
+	private static final String SYSTEM_PROMPT_TEMPLATE = """
 			You classify smart-cockpit vehicle-control and cabin-audio requests.
 			Return JSON only. Do not use Markdown.
 
@@ -33,18 +34,11 @@ public class DeepSeekIntentInterpreter implements IntentInterpreter {
 			{"action":"PROPOSE_VEHICLE_ACTIONS","actions":[{"tool":"set_climate_temperature","parameters":{"delta":-1}}]}
 			{"action":"UNSUPPORTED","actions":[]}
 
-			Allowed tools and parameters:
-			set_climate_power: {"power": boolean}
-			set_climate_temperature: {"temperature": integer} or {"delta": integer}
-			set_seat_ventilation: {"level": 0..3}
-			set_window_position: {"position": "ALL|FRONT_LEFT|FRONT_RIGHT|REAR_LEFT|REAR_RIGHT", "percent": 0..100}
-			set_ambient_light: combination of {"power": boolean}, {"color": "#RRGGBB"}, {"brightness": 0..100}
-			set_door_lock: {"locked": boolean}
-			set_climate_mode: {"mode": "AUTO|COOL|HEAT|DRY|FAN"}
-			set_climate_fan_level: {"level": 0..5}
-			set_air_care_mode: {"mode": "AUTO|HUMIDIFY|CLEAN", "humidity": 20..80, "ionizer": boolean}
-			set_volume: {"volume": 0..100, "muted": boolean} or {"delta": integer}
-			set_media_playback: {"playing": boolean, "track": "song title", "artist": "artist name"}
+			Allowed tools:
+			%s
+
+			set_climate_temperature and set_volume also accept {"delta": integer}
+			for relative adjustments.
 
 			EXECUTE means the user explicitly requested the actions.
 			PROPOSE means the request is indirect and needs confirmation.
@@ -61,10 +55,13 @@ public class DeepSeekIntentInterpreter implements IntentInterpreter {
 			ChatClient.Builder chatClientBuilder,
 			RuleBasedIntentInterpreter fallback,
 			DeepSeekIntentParser parser,
+			VehicleCommandCatalog commandCatalog,
 			TraceCapturingAdvisor traceAdvisor
 	) {
 		this.chatClient = chatClientBuilder
-				.defaultSystem(SYSTEM_PROMPT)
+				.defaultSystem(SYSTEM_PROMPT_TEMPLATE.formatted(
+						commandCatalog.promptToolListing()
+				))
 				.defaultAdvisors(traceAdvisor)
 				.build();
 		this.fallback = fallback;
@@ -79,7 +76,7 @@ public class DeepSeekIntentInterpreter implements IntentInterpreter {
 			}
 			String userPrompt = buildUserPrompt(context);
 			String injectedFault = TraceCapturingAdvisor.recordInjectedCall(
-					SYSTEM_PROMPT,
+						SYSTEM_PROMPT_TEMPLATE.formatted("dynamically generated tool list"),
 					userPrompt
 			);
 			if (injectedFault != null) {
